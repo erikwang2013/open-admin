@@ -1,0 +1,17 @@
+# open-admin
+
+> open-admin 是基于 webman v2 + Flutter 的开源管理后台，内置 JWT 认证、RBAC 权限、操作审计、18 层纵深防御、Prometheus 指标与多端客户端。
+> open-admin is an open-source admin on webman v2 + Flutter with JWT auth, RBAC, audit, 18 defense layers, Prometheus metrics and multi-client apps.
+
+- URL: https://package.erik.xyz/open-admin/
+- Languages: zh-CN, en
+- Author: erik (https://erik.xyz)
+- Sitemap: https://package.erik.xyz/open-admin/sitemap.xml
+
+## 中文页面
+
+- [open-admin 开放管理后台 | webman v2 + Flutter 全栈后台](https://package.erik.xyz/open-admin/): open-admin 是基于 webman v2 + Flutter 的开源管理后台，内置 JWT 认证、RBAC 权限、操作审计、18 层纵深防御、Prometheus 指标与多端客户端。
+
+## English pages
+
+- [open-admin Open Admin Dashboard | webman v2 + Flutter](https://package.erik.xyz/open-admin/en/): open-admin is an open-source admin on webman v2 + Flutter with JWT auth, RBAC, audit, 18 defense layers, Prometheus metrics and multi-client apps.
