@@ -11,7 +11,7 @@
 >
 > 项目官网：[中文](https://package.erik.xyz/open-admin/) · [English](https://package.erik.xyz/open-admin/en/) · [本地源码](site/index.html)（响应式静态站点，无后端依赖）
 
-> [English](docs/translations/README.en.md) | [开源版与商业版](docs/EDITIONS.md) | [架构设计图](docs/ARCHITECTURE.md) | [设计文档](docs/DESIGN.md) | [安全架构](docs/SECURITY.md) | [API 参考](docs/API.md)
+> [English](docs/translations/README.en.md) | [架构设计图](docs/ARCHITECTURE.md) | [设计文档](docs/DESIGN.md) | [安全架构](docs/SECURITY.md) | [API 参考](docs/API.md)
 
 ## 项目宠物 · 小安
 
@@ -173,7 +173,6 @@ open-admin/
 │   ├── DESIGN.md               # 设计文档
 │   ├── SECURITY.md             # 安全架构设计
 │   ├── API.md                  # API 参考文档
-│   ├── EDITIONS.md             # 开源版与商业版对比
 │   ├── diagrams/               # 图表目录
 │   │   ├── architecture.svg    # 系统架构设计图（SVG）
 │   │   ├── features.svg        # 功能设计图（SVG）
@@ -450,23 +449,6 @@ GitHub Actions 持续集成流水线：`.github/workflows/ci.yml`
 | 微信 | 支付宝 |
 |:---:|:---:|
 | ![微信](./docs/weixinpay.png "微信") | ![支付宝](./docs/alipay.png "支付宝") |
-
-## 开源版 vs 商业版
-
-`open-admin` 是可直接运行的开源完整版：12 个功能域、18 层纵深防御、Flutter Web + HarmonyOS 客户端全部包含在开源版中，不拆分功能。商业版与开源版同源代码基线，面向商业交付提供授权、支持与定制；商业使用（含视觉资产）需取得书面授权。
-
-| 维度 | 开源版（本仓库） | 商业版 |
-|------|------------------|--------|
-| 功能范围 | 12 功能域全量：认证、仪表盘、用户、角色权限、配置、审计、文件导入导出、上传、安全、运维、国际化与多端客户端 | 同源代码基线，无额外闭源模块；可按需定制 |
-| 后端与客户端 | webman v2 + Flutter Web + HarmonyOS ArkTS | 同源 |
-| PHP 版本 | 8.0–8.6（8.0 使用 webman 1.6 兼容线，生产建议 8.2+） | 8.0–8.6（同源） |
-| 安全基线 | JWT + RBAC + 18 层纵深防御 + 操作审计 + 角色编辑权限边界 + 会话吊销失败关闭 | 同源 |
-| 测试与 CI | 76 个 PHPUnit 测试 / 139 断言（本地 17 个 DB 用例跳过，CI MySQL 8.0 + Redis 7 全量执行）；PHP 8.0–8.6 矩阵 | 同源 |
-| 授权 | 代码 MIT，视觉资产非商业授权（[ASSETS-LICENSE.md](ASSETS-LICENSE.md)）；仅限个人学习/研究与非商业使用 | 商业授权：含视觉资产商业使用、商业交付与技术支持、定制开发 |
-| 支持 | GitHub Issues 社区支持 | 商业支持与交付，联系 **erik@erik.xyz** |
-| 适用场景 | 个人学习、开源项目、内部系统原型 | 商业部署、需要视觉资产商用授权、定制开发与支持的团队 |
-
-**商业版授权与交付条款请联系：erik@erik.xyz**
 
 ## 项目授权 / Project License
 

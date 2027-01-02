@@ -2,7 +2,7 @@
 
 Copyright (c) 2026 erik, erik@erik.xyz, https://erik.xyz
 
-`site/` 是项目的独立静态官网，线上地址：https://package.erik.xyz/open-admin/。纯 HTML、CSS、JavaScript，无服务端渲染、无数据库依赖，包含中英文独立页面、开源版与商业版对比、版本日志、站内搜索、独立的 404 页面、微信/支付宝打赏二维码与图片点击放大。
+`site/` 是项目的独立静态官网，线上地址：https://package.erik.xyz/open-admin/。纯 HTML、CSS、JavaScript，无服务端渲染、无数据库依赖，包含中英文独立页面、版本日志、站内搜索、独立的 404 页面、微信/支付宝打赏二维码与图片点击放大。
 
 ## 本地预览
 

@@ -1,7 +1,7 @@
 # open-admin
 
-> open-admin 是基于 webman v2 + Flutter 的开源管理后台，支持 PHP 8.0–8.6，内置 JWT 认证、RBAC 权限、操作审计、18 层纵深防御、Prometheus 指标与多端客户端。开源版功能完整（12 个功能域），商业版与开源版同源代码基线并提供商业授权、交付与技术支持（erik@erik.xyz）。
-> open-admin is an open-source admin on webman v2 + Flutter supporting PHP 8.0–8.6, with JWT auth, RBAC, audit, 18 defense layers, Prometheus metrics and multi-client apps. The open-source edition is feature-complete (12 domains); the commercial edition shares the same source baseline and adds commercial licensing, delivery and support (erik@erik.xyz).
+> open-admin 是基于 webman v2 + Flutter 的开源管理后台，支持 PHP 8.0–8.6，内置 JWT 认证、RBAC 权限、操作审计、18 层纵深防御、Prometheus 指标与多端客户端。
+> open-admin is an open-source admin on webman v2 + Flutter supporting PHP 8.0–8.6, with JWT auth, RBAC, audit, 18 defense layers, Prometheus metrics and multi-client apps.
 
 - URL: https://package.erik.xyz/open-admin/
 - Languages: zh-CN, en
@@ -11,12 +11,12 @@
 - Releases: https://github.com/erikwang2013/open-admin/releases
 - Author: erik (https://erik.xyz)
 - Sitemap: https://package.erik.xyz/open-admin/sitemap.xml
-- Sections: 项目简介 · 开源版与商业版对比 · 功能 · 项目宠物 · 架构 · 安装 · 使用 · 版本日志
+- Sections: 项目简介 · 功能 · 项目宠物 · 架构 · 安装 · 使用 · 版本日志
 
 ## 中文页面
 
-- [open-admin 开放管理后台 | webman v2 + Flutter 全栈后台](https://package.erik.xyz/open-admin/): open-admin 是基于 webman v2 + Flutter 的开源管理后台，支持 PHP 8.0–8.6，内置 JWT 认证、RBAC 权限、操作审计、18 层纵深防御、Prometheus 指标与多端客户端；页面含开源版与商业版对比与版本日志。
+- [open-admin 开放管理后台 | webman v2 + Flutter 全栈后台](https://package.erik.xyz/open-admin/): open-admin 是基于 webman v2 + Flutter 的开源管理后台，支持 PHP 8.0–8.6，内置 JWT 认证、RBAC 权限、操作审计、18 层纵深防御、Prometheus 指标与多端客户端。
 
 ## English pages
 
-- [open-admin Open Admin Dashboard | webman v2 + Flutter](https://package.erik.xyz/open-admin/en/): open-admin is an open-source admin on webman v2 + Flutter supporting PHP 8.0–8.6 with JWT auth, RBAC, audit, 18 defense layers, Prometheus metrics and multi-client apps; includes the open-source vs commercial comparison and version history.
+- [open-admin Open Admin Dashboard | webman v2 + Flutter](https://package.erik.xyz/open-admin/en/): open-admin is an open-source admin on webman v2 + Flutter supporting PHP 8.0–8.6 with JWT auth, RBAC, audit, 18 defense layers, Prometheus metrics and multi-client apps.

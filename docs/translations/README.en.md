@@ -9,7 +9,7 @@ A full-stack admin dashboard built on **webman v2 + Flutter**: authentication an
 >
 > Design diagrams: [System Architecture](../../docs/diagrams/architecture.svg) · [Feature Design](../../docs/diagrams/features.svg) · [Lifecycle](../../docs/diagrams/lifecycle.svg)
 
-> [中文](../../README.md) | [Open Source vs Commercial](../EDITIONS.en.md) | [Architecture Diagrams](../ARCHITECTURE.en.md) | [Design Doc](../DESIGN.en.md) | [Security](../SECURITY.en.md) | [API Reference](../API.en.md)
+> [中文](../../README.md) | [Architecture Diagrams](../ARCHITECTURE.en.md) | [Design Doc](../DESIGN.en.md) | [Security](../SECURITY.en.md) | [API Reference](../API.en.md)
 
 ## Features
 
@@ -391,23 +391,6 @@ See `docs/nginx-security.conf` for production reverse-proxy security hardening. 
 | WeChat | Alipay |
 |:---:|:---:|
 | ![WeChat](../weixinpay.png "WeChat") | ![Alipay](../alipay.png "Alipay") |
-
-## Open Source vs Commercial
-
-`open-admin` is a complete, runnable open-source edition: all 12 feature domains, 18 defense layers, the Flutter Web admin and the HarmonyOS client ship in the open-source edition — no feature gating. The commercial edition shares the same source baseline and adds commercial licensing, delivery, support and customization; commercial use (including visual assets) requires written authorization.
-
-| Dimension | Open Source (this repository) | Commercial |
-|-----------|-------------------------------|------------|
-| Feature scope | All 12 domains: auth, dashboard, users, roles & permissions, config, audit, import/export, upload, security, ops, i18n and multi-client apps | Same source baseline, no closed-source modules; customization on request |
-| Backend & clients | webman v2 + Flutter Web + HarmonyOS ArkTS | Same |
-| PHP version | 8.0–8.6 (8.0 uses the webman 1.6 compatibility line; 8.2+ recommended for production) | 8.0–8.6 (same) |
-| Security baseline | JWT + RBAC + 18 defense layers + operation audit + role-edit permission boundary + fail-closed session revocation | Same |
-| Tests & CI | 76 PHPUnit tests / 139 assertions (17 DB cases skipped locally, all run in CI with MySQL 8.0 + Redis 7); PHP 8.0–8.6 matrix | Same |
-| License | Code MIT; visual assets non-commercial ([ASSETS-LICENSE.md](../../ASSETS-LICENSE.md)); personal study/research and non-commercial use | Commercial license: commercial use of visual assets, commercial delivery & technical support, custom development |
-| Support | GitHub Issues community support | Commercial support and delivery via **erik@erik.xyz** |
-| Best for | Personal learning, open-source projects, internal prototypes | Commercial deployments needing visual-asset licensing, customization and support |
-
-**Commercial licensing and delivery: erik@erik.xyz**
 
 ## 项目授权 / Project License
 

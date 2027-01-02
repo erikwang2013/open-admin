@@ -8,9 +8,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>open-admin 开放管理后台 | webman v2 + Flutter 全栈后台</title>
-  <meta name="description" content="open-admin 是基于 webman v2 + Flutter 的开源管理后台，支持 PHP 8.0–8.6，内置 JWT 认证、RBAC 权限、操作审计、18 层纵深防御、Prometheus 指标与多端客户端；开源版功能完整，商业版提供同源商业授权与交付支持。">
+  <meta name="description" content="open-admin 是基于 webman v2 + Flutter 的开源管理后台，支持 PHP 8.0–8.6，内置 JWT 认证、RBAC 权限、操作审计、18 层纵深防御、Prometheus 指标与多端客户端。">
   <meta name="author" content="erik">
-  <meta name="keywords" content="open-admin,开放管理后台,webman,Flutter,PHP 8.0–8.6,RBAC,权限管理,操作审计,管理后台,开源,商业版">
+  <meta name="keywords" content="open-admin,开放管理后台,webman,Flutter,PHP 8.0–8.6,RBAC,权限管理,操作审计,管理后台,开源">
   <meta name="application-name" content="open-admin">
   <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
   <link rel="canonical" href="https://package.erik.xyz/open-admin/">
@@ -84,7 +84,6 @@
       <nav class="primary-nav" id="primary-nav" aria-label="主导航">
         <a href="#top" aria-current="page">首页</a>
         <a href="#about">项目简介</a>
-        <a href="#editions">对比</a>
         <a href="#features">功能</a>
         <a href="#pet">小安</a>
         <a href="#architecture">架构</a>
@@ -157,46 +156,6 @@
           <a class="text-link" href="#pet">查看 12 种形态</a>
         </div>
       </aside>
-    </section>
-
-    <section class="section features" id="editions">
-      <div class="section-heading" data-reveal>
-        <h2>开源版与商业版</h2>
-        <p class="section-lead">open-admin 是可直接运行的开源完整版：12 个功能域、18 层纵深防御、Flutter Web 与 HarmonyOS 客户端全部包含在开源版内，不拆分功能。商业版与开源版同源代码基线，面向商业交付提供授权、支持与定制。</p>
-      </div>
-
-      <div class="feature-grid">
-        <article class="feature-card span-5 feature-card-tint" data-reveal>
-          <p class="card-label">开源版 · 本仓库</p>
-          <h3>完整功能，MIT 开源</h3>
-          <p>认证、RBAC、操作审计、18 层纵深防御、异步导入导出、多端客户端全部包含；PHP 8.0–8.6 全矩阵测试，社区通过 GitHub Issues 支持。</p>
-        </article>
-        <article class="feature-card span-7" data-reveal>
-          <p class="card-label">商业版 · 同源授权</p>
-          <h3>商业授权与交付支持</h3>
-          <p>同源代码基线，无额外闭源模块；包含视觉资产商业使用授权、商业交付与技术支持、按需定制开发。商业版授权与交付条款请联系 <a href="mailto:erik@erik.xyz">erik@erik.xyz</a>。</p>
-        </article>
-      </div>
-
-      <div class="endpoint-table-wrap" data-reveal>
-        <table class="endpoint-table">
-          <caption>开源版与商业版对比</caption>
-          <thead>
-            <tr><th scope="col">维度</th><th scope="col">开源版（本仓库）</th><th scope="col">商业版</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>功能范围</td><td>12 功能域全量：认证、仪表盘、用户、角色权限、配置、审计、文件导入导出、上传、安全、运维、国际化与多端客户端</td><td>同源代码基线，无额外闭源模块；可按需定制</td></tr>
-            <tr><td>后端与客户端</td><td>webman v2 + Flutter Web + HarmonyOS ArkTS</td><td>同源</td></tr>
-            <tr><td>PHP 版本</td><td>8.0–8.6（8.0 使用 webman 1.6 兼容线，生产建议 8.2+）</td><td>8.0–8.6（同源）</td></tr>
-            <tr><td>安全基线</td><td>JWT + RBAC + 18 层纵深防御 + 操作审计 + 角色编辑权限边界 + 会话吊销失败关闭</td><td>同源</td></tr>
-            <tr><td>测试与 CI</td><td>76 个 PHPUnit 测试 / 139 断言（本地 17 个 DB 用例跳过，CI MySQL 8.0 + Redis 7 全量执行）；PHP 8.0–8.6 矩阵</td><td>同源</td></tr>
-            <tr><td>授权</td><td>代码 MIT；视觉资产非商业授权（仅限个人学习/研究与非商业使用）</td><td>商业授权：含视觉资产商业使用、商业交付与技术支持、定制开发</td></tr>
-            <tr><td>支持</td><td>GitHub Issues 社区支持</td><td>商业支持与交付：erik@erik.xyz</td></tr>
-            <tr><td>适用场景</td><td>个人学习、开源项目、内部系统原型</td><td>商业部署、需要视觉资产商用授权、定制开发与支持的团队</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <a class="text-link" href="https://github.com/erikwang2013/open-admin" target="_blank" rel="noopener">开源版 GitHub 仓库 ↗</a>
     </section>
 
     <section class="section features" id="features">
@@ -652,7 +611,6 @@ docker compose up -d --build
           <a href="https://github.com/erikwang2013/open-admin" target="_blank" rel="noopener">GitHub 仓库</a>
           <a href="https://github.com/erikwang2013/open-admin/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
           <a href="https://github.com/erikwang2013/open-admin/blob/main/ASSETS-LICENSE.md" target="_blank" rel="noopener">视觉资产授权</a>
-          <a href="#editions">开源版 vs 商业版</a>
           <a href="#support">打赏支持</a>
           <a href="mailto:erik@erik.xyz">erik@erik.xyz</a>
         </div>
