@@ -50,11 +50,13 @@ Attack detection has been migrated from the in-house SecurityMiddleware to the d
 
 Each detector independently supports two modes:
 - `block` — blocks immediately upon detection, returning the configured status code
-- `log` — only logs without blocking (`header_injection`, `ssti`, `nosql_injection` default to log mode to prevent false positives)
+- `log` — only logs without blocking (`header_injection`, `ssti`, `nosql_injection` default to log mode to prevent false positives; `dns_rebinding` and `csrf_origin` are also in log mode so default `DOMAIN=localhost` deployments and cross-origin clients are not falsely blocked)
+
+`SecurityFilter` passes `content_type`, `content_length`, `host` and `origin` explicitly through `$meta`: resident webman processes have no `$_SERVER` request values, and omitting them silently disables the Content-Type (415), CSRF Origin, DNS Rebinding and Body Size (413) detectors.
 
 ### 2.3 IP Attack-Escalation Blacklist
 
-An IP that triggers 5 attack detections within 60 seconds is automatically banned for 15 minutes. The storage backend is selectable among Redis (distributed), File (single-machine JSON), or Cache (high-concurrency separate files); the current config uses Redis storage.
+An IP that triggers 5 attack detections within 60 seconds is automatically banned for 15 minutes. The storage backend is selectable among Redis (distributed), File (single-machine JSON), or Cache (high-concurrency separate files); the current config uses `SecurityRedisStorage`, which reuses the `support\Redis` singleton (reads `REDIS_HOST/PORT/PASSWORD/DB` and `REDIS_PREFIX`, key prefix `security:`). The package's built-in `type=redis` only accepts an injected `redis_instance` and otherwise connects to default 127.0.0.1, which fails inside containers. Guard/storage failures are logged only and never block health checks or metrics (`/api/` and `/admin/` still fail closed via rate limiting and auth).
 
 ### 2.4 Security Logs
 
@@ -123,6 +125,10 @@ Lua scripts execute single-threaded on the Redis server, making them **inherentl
 |------|------|------|------|
 | Default (all routes) | 60/min | 60s | General API |
 | `/api/v1/auth/login` | 10/min | 60s | Login (brute-force protection) |
+| `/api/v1/captcha/generate` | 30/min | 60s | Captcha generation (per IP) |
+| `/api/v1/captcha/verify` | 30/min | 60s | Captcha verification (per IP) |
+
+> The poster-php package's built-in cross-key limiter identifies clients by `session_id()/REMOTE_ADDR`; both are empty in the webman resident process, so every request collapses to a shared `cli` quota (30/min). Normal logins would starve each other and attackers could take login down; the limiter is disabled in `config/poster.php` and replaced by the per-IP limits above.
 
 ### Response Headers
 
@@ -304,7 +310,9 @@ The permission cache key carries a global version: after a role, permission or u
 
 **Grant boundaries (RbacService)**: when assigning roles, every permission of the proposed roles (including permissions carried by disabled roles) must be in the non-super-admin actor's own permission set, and `super_admin` cannot be assigned; editing/deleting/batch-deleting/batch-enabling/disabling a user requires all of the target's roles (including disabled ones) to be grantable, otherwise 403 `无权管理该用户`. `GET /admin/role/options` only returns enabled roles the current admin can assign. Disabled roles participate in boundary checks so a disabled high-permission role cannot be planted and later enabled to escalate.
 
-**Password re-confirmation**: BaseController provides `confirmPassword()`. Deleting users/roles/permissions/configs, batch delete and similar sensitive operations additionally require the current password at the controller layer, preventing unauthorized actions after session hijacking. Failed confirmations are counted under `pwd_confirm_fail:<id>` with an atomic Lua `INCR` + first-time `EXPIRE`, capped at 5 per 300 seconds; after that, confirmation is rejected for 5 minutes, and a successful confirmation clears the counter.
+**Role-edit boundary**: `RoleController::store/update/destroy` check via `RbacService::canGrantPermissions()` that the actor holds the target role's current permissions and the requested permissions (super-admin exempt), so a non-super-admin cannot add every permission to their own role; the role list returns selected `permissions` for the edit dialog. `PermissionController::store` rejects slugs containing `*`, and `AdminPermission` / `RbacService` ignore `*` rows in ordinary roles (wildcards only come from an enabled `super_admin` role).
+
+**Password re-confirmation**: BaseController provides `confirmPassword()`. Deleting users/roles/permissions/configs, batch delete and similar sensitive operations additionally require the current password at the controller layer, preventing unauthorized actions after session hijacking. Failed confirmations are counted under `pwd_confirm_fail:<id>` with an atomic Lua `INCR` + first-time `EXPIRE`, capped at 5 per 300 seconds; after that, confirmation is rejected for 5 minutes, and a successful confirmation clears the counter. Password change in the profile (`updatePassword`) reuses the same `consumePasswordConfirmAttempt()` / `clearPasswordConfirmThrottle()` throttle so a hijacked session cannot brute-force the old password.
 
 **Super-admin protection**: delete, batch delete and batch enable/disable reject the currently logged-in account (422), and a non-super-admin cannot modify, disable or delete a super-admin target or assign `super_admin` (403). Before writing, the system counts enabled users with `slug = super_admin`; if the operation would leave zero, the request returns 422 `系统必须保留至少一名启用的超级管理员`. The built-in `super_admin` role itself cannot be edited or deleted (403).
 
@@ -367,6 +375,8 @@ The OperationLog middleware automatically records operation logs for POST / PUT 
 | Android | `Android` |
 | HarmonyOS | `HarmonyOS`, `OpenHarmony` |
 | Web | Fallback default |
+
+**Length truncation**: request-body JSON over 60KB is cut on a UTF-8 boundary and suffixed with `...[truncated]`, so it never overflows the `TEXT` (64KB) column and silently drops audit rows.
 
 **Fault tolerance**: logging errors do not block business requests (swallowed silently via `catch (\Throwable)`).
 
@@ -572,5 +582,7 @@ The single-machine production stack uses `deploy/nginx/default.conf`: port 80 re
 | Confirmation throttling depends on Redis | When Redis is unavailable the failure counter is skipped, but password verification still runs | Only affects password-guessing rate limiting, not password correctness; session revocation for sensitive writes fails closed separately |
 | Sensitive writes depend on Redis revocation | When Redis is unavailable, password changes, disable/delete and similar writes abort before the database write and return 503 | The caller can retry; the database can never change while old sessions remain valid |
 | Import depends on the Redis queue | When Redis is unavailable import returns 503/500 and never runs without the lock | Monitor and alert on Redis; retry the import after recovery, and failed enqueues clean up the stored file |
-| PHP ≥ 8.4 bcrypt default cost change | Since 8.4, the default `PASSWORD_BCRYPT` cost rises from 10 to 12, making new hashes slower; the fixed cost-10 dummy hash can reintroduce a timing difference, and 2,000-row imports consume more of the 1,800-second lock TTL | Production pins PHP 8.3 (see Dockerfile); before upgrading to 8.4, evaluate login latency and import lock TTL, and align the dummy hash cost with stored hashes |
+| PHP ≥ 8.4 bcrypt default cost change | Since 8.4, the default `PASSWORD_BCRYPT` cost rises from 10 to 12; relying on the default makes new hashes slower and reintroduces a timing difference against the cost-10 dummy hash | Every `password_hash` call pins `['cost' => 10]` explicitly (identical behaviour across 8.0–8.6); the dummy hash is also cost 10, so timing and import duration do not vary by PHP version |
 | Permission cache version depends on Redis | If incrementing `perm_version` fails, old-version cache entries may still be read | Authorization falls back to database queries when Redis is unavailable; old entries expire within 60 seconds, so wait one TTL after sensitive permission changes |
+| PHP 8.0 EOL dependencies | PHP 8.0 resolves to end-of-life dependencies (webman-framework 1.6 / Laravel 9 / Symfony 6.0) with unfixed advisories; `composer.json` disables `audit.block-insecure` to allow stable releases (avoiding dev branches) | Prefer PHP 8.2+ for new deployments; `composer audit` still lists advisories; the affected Symfony components (sessions, UriSigner, trusted proxies) are not used by this project |
+| Some security detectors run in log mode | `dns_rebinding` and `csrf_origin` log without blocking (blocking would reject default localhost deployments and cross-origin Flutter Web) | On a public domain set `dns_rebinding` back to `block` in `config/security.php`; list cross-origin frontends in `csrf_origin.allowed_origins` before switching `csrf_origin` to `block` |

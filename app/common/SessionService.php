@@ -7,8 +7,6 @@ declare(strict_types=1);
 
 namespace app\common;
 
-use Erikwang2013\Jwt\JWT;
-use Erikwang2013\Jwt\JWTFactory;
 use support\Log;
 use support\Redis;
 
@@ -18,17 +16,6 @@ use support\Redis;
  */
 class SessionService
 {
-    private static ?JWT $jwt = null;
-
-    private static function getJWT(): JWT
-    {
-        if (self::$jwt === null) {
-            $config = config('plugin.erikwang2013.jwt.jwt', []);
-            self::$jwt = JWTFactory::createFromConfig($config);
-        }
-        return self::$jwt;
-    }
-
     /**
      * 吊销用户全部在线会话（改密/禁用/删除时调用）
      *
@@ -100,7 +87,7 @@ class SessionService
      */
     private static function deleteRotationCaches(int $userId, ?string $extraKey): void
     {
-        $jwt    = self::getJWT();
+        $jwt    = JwtService::get();
         $setKey = "user_refresh_rotations:{$userId}";
         $keys   = $userId > 0 ? (Redis::smembers($setKey) ?: []) : [];
         if ($extraKey !== null) {

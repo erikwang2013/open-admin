@@ -63,7 +63,7 @@ GET /health
   "message": "success",
   "data": {
     "app": "open-admin",
-    "version": "1.0",
+    "version": "2.1.14",
     "php": "8.3.0",
     "database": "ok",
     "redis": "ok",
@@ -72,7 +72,7 @@ GET /health
 }
 ```
 
-`database` and `redis` take the values `"ok"` | `"unavailable"`.
+`database` and `redis` take the values `"ok"` | `"unavailable"`. When either is `unavailable` the endpoint returns HTTP 503 with `code`/`message` set to `503`/`degraded` and the same `data` shape; `version` comes from `config/app.php` (overridable via `APP_VERSION`).
 
 ### 3.2 API Docs
 
@@ -93,7 +93,7 @@ POST /api/v1/captcha/generate
 ```
 
 - **Authentication**: none
-- **Rate limit**: global default (60/min)
+- **Rate limit**: 30/min per IP (the captcha package's built-in cross-key limiter degrades to a shared quota under the resident server and is disabled)
 
 **Request body**:
 ```json
@@ -185,7 +185,7 @@ POST /api/v1/captcha/verify
 ```
 
 - **Authentication**: none
-- **Rate limit**: global default (60/min)
+- **Rate limit**: 30/min per IP (the captcha package's built-in cross-key limiter is disabled)
 
 **Request body** — click type (`type: "click"`):
 ```json
@@ -402,34 +402,34 @@ Public Prometheus metrics endpoint for scraping by Grafana/Prometheus.
 
 **Example response**:
 ```
-# HELP openadmin_http_requests_total Total number of HTTP requests.
-# TYPE openadmin_http_requests_total gauge
-openadmin_http_requests_total 15234
+# HELP open_admin_active_users Active users today
+# TYPE open_admin_active_users gauge
+open_admin_active_users 156
 
-# HELP openadmin_active_users Number of active users.
-# TYPE openadmin_active_users gauge
-openadmin_active_users 156
+# HELP open_admin_total_users Total registered users
+# TYPE open_admin_total_users gauge
+open_admin_total_users 1236
 
-# HELP openadmin_db_connection_status Database connection status (1=ok, 0=fail).
-# TYPE openadmin_db_connection_status gauge
-openadmin_db_connection_status 1
+# HELP open_admin_db_up Database connection status (1=up, 0=down)
+# TYPE open_admin_db_up gauge
+open_admin_db_up 1
 
-# HELP openadmin_redis_connection_status Redis connection status (1=ok, 0=fail).
-# TYPE openadmin_redis_connection_status gauge
-openadmin_redis_connection_status 1
+# HELP open_admin_redis_up Redis connection status (1=up, 0=down)
+# TYPE open_admin_redis_up gauge
+open_admin_redis_up 1
 
-# HELP openadmin_memory_usage_bytes Memory usage in bytes.
-# TYPE openadmin_memory_usage_bytes gauge
-openadmin_memory_usage_bytes 18874368
+# HELP open_admin_info Application info
+# TYPE open_admin_info gauge
+open_admin_info{version="2.1.14",php="8.3.0"} 1
 ```
 
 | Metric | Type | Description |
 |------|------|------|
-| `openadmin_http_requests_total` | gauge | Total cumulative HTTP requests |
-| `openadmin_active_users` | gauge | Current active users (logged in within 24 hours) |
-| `openadmin_db_connection_status` | gauge | Database connection status, 1=ok, 0=fail |
-| `openadmin_redis_connection_status` | gauge | Redis connection status, 1=ok, 0=fail |
-| `openadmin_memory_usage_bytes` | gauge | Current memory usage of the PHP process (bytes) |
+| `open_admin_active_users` | gauge | Active users today (logged in today) |
+| `open_admin_total_users` | gauge | Total registered users |
+| `open_admin_db_up` | gauge | Database connection status, 1=ok, 0=fail |
+| `open_admin_redis_up` | gauge | Redis connection status, 1=ok, 0=fail |
+| `open_admin_info{version,php}` | gauge | Application version and PHP version |
 
 ## 4. Dashboard
 
@@ -882,6 +882,9 @@ GET /admin/role
         "description": "拥有所有权限",
         "status": 1,
         "users_count": 3,
+        "permissions": [
+          { "id": "p1p2p3p4", "name": "View users", "slug": "get.admin/user" }
+        ],
         "created_at": "2026-01-01 00:00:00"
       }
     ],
@@ -900,6 +903,9 @@ GET /admin/role
 | description | string | Role description |
 | status | int | 1=enabled, 0=disabled |
 | users_count | int | Number of users with this role |
+| permissions | array | Selected permissions (`id` is a hashid) used by the edit dialog |
+
+Role editing and deletion are bounded by the permission-subset rule: a non-super-admin may only modify or delete roles whose permissions are within their own set, otherwise 403.
 
 ### 6.2 Create Role
 
@@ -916,7 +922,7 @@ POST /admin/role
   "slug": "editor",
   "description": "内容编辑角色",
   "status": 1,
-  "permission_ids": [1, 5, 12, 15]
+  "permission_ids": ["p1p2p3p4", "p5p6p7p8"]
 }
 ```
 
@@ -926,7 +932,7 @@ POST /admin/role
 | slug | string | Yes | max:50 | Role identifier |
 | description | string | No | | Role description, default empty string |
 | status | int | No | | Status, default 1 |
-| permission_ids | array{int} | No | | Array of permission IDs (raw INT IDs, not hashids) |
+| permission_ids | array{string} | No | | Permission hashid array; non-super-admins may only grant permissions within their own set, otherwise 403 |
 
 **Example response**:
 ```json
@@ -957,7 +963,7 @@ PUT /admin/role/{id}
   "name": "内容编辑",
   "description": "更新后的描述",
   "status": 1,
-  "permission_ids": [1, 5, 12, 20]
+  "permission_ids": ["p1p2p3p4", "p9p10p11p12"]
 }
 ```
 
@@ -966,7 +972,7 @@ PUT /admin/role/{id}
 | name | string | No | Role name |
 | description | string | No | Description |
 | status | int | No | 0=disabled, 1=enabled |
-| permission_ids | array{int} | No | Array of permission IDs; when provided, role permissions are synced (overwritten) |
+| permission_ids | array{string} | No | Permission hashid array; when provided, role permissions are synced (overwritten); both the role's current permissions and the requested ones must be within the actor's permission set, otherwise 403 |
 
 **Example response**:
 ```json
@@ -1010,7 +1016,7 @@ DELETE /admin/role/{id}
 }
 ```
 
-Deletion automatically detaches the role from all its permissions and users, then physically deletes the role record. The built-in `super_admin` role cannot be deleted; the request returns 403 (`超级管理员不可删除`).
+Deletion automatically detaches the role from all its permissions and users, then physically deletes the role record. The built-in `super_admin` role cannot be deleted; the request returns 403 (`超级管理员不可删除`). For non-super-admins the role's current permissions must also be within the actor's permission set, otherwise 403.
 
 ### 6.5 Role Options
 
@@ -1101,6 +1107,8 @@ GET /admin/permission
 
 ### 7.2 Create Permission
 
+> The permission `slug` cannot contain the wildcard `*` (only the built-in `super_admin` role yields wildcards); otherwise 422.
+
 ```
 POST /admin/permission
 ```
@@ -1124,7 +1132,7 @@ POST /admin/permission
 |------|------|------|---------|------|
 | parent_id | int | No | | Parent permission ID (raw INT type), default 0 |
 | name | string | Yes | max:50 | Permission name |
-| slug | string | Yes | max:100 | Permission identifier |
+| slug | string | Yes | max:100 | Permission identifier (must not contain `*`) |
 | type | int | Yes | in:1,2,3 | 1=menu, 2=button, 3=API |
 | icon | string | No | | Menu icon, default empty |
 | path | string | No | | Frontend route path, default empty |
@@ -1567,7 +1575,7 @@ Every cell is written as text via `setValueExplicit(..., TYPE_STRING)`, so value
 A single export is capped at 5,000 rows (the query uses `LIMIT 5001` as a probe); exceeding the cap returns HTTP 422. At 5,000 rows × 9 columns the export uses about 65MiB in a 128M worker, close to the safe ceiling; do not raise the row and column limits together. The first Excel row is frozen and auto-filter is enabled.
 
 **Possible errors**:
-- 422: Conditions must be an object / unsupported filter field / condition values must be scalar
+- 422: Unsupported table / conditions must be an object / unsupported filter field / condition values must be scalar
 - 422: Export exceeds 5,000 rows; narrow the filter (the HTTP status is also 422)
 
 ### 11.2 Export PDF
@@ -1960,7 +1968,7 @@ docker compose up -d
 
 ### Production (single machine, 6 services)
 
-The production stack lives in `deploy/` and runs `nginx`, `app`, `init` (one-shot bootstrap), `mysql`, `redis` and `backup` (daily automatic backups) on one machine. No full-text search cluster is used. PHP is built via `Dockerfile` (based on `php:8.3-cli-alpine` with OPcache and the redis/zip/gd extensions; GD has FreeType and JPEG enabled); webman listens on 8791 inside the container network only, and Nginx exposes 80/443.
+The production stack lives in `deploy/` and runs `nginx`, `app`, `init` (one-shot bootstrap), `mysql`, `redis` and `backup` (daily automatic backups) on one machine. No full-text search cluster is used. PHP is built via `Dockerfile` (base image `php:${PHP_VERSION}-cli-alpine`; `ARG PHP_VERSION` defaults to 8.3 and accepts 8.0–8.6; OPcache enabled and the redis/zip/gd extensions installed; GD has FreeType and JPEG enabled); webman listens on 8791 inside the container network only, and Nginx exposes 80/443.
 
 ```bash
 cd deploy

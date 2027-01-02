@@ -29,12 +29,20 @@ return [
         'ttl' => (int)(getenv('POSTER_CAPTCHA_TTL') ?: 300),
         // 同一 key 最多验证次数，防暴力枚举
         'max_attempts' => (int)(getenv('POSTER_CAPTCHA_MAX_ATTEMPTS') ?: 3),
+        // 跨 key 限流默认按 session_id/REMOTE_ADDR 识别身份；webman 常驻进程两者都为空会退化成
+        // 全站共享 'cli' 配额（30 次/分钟），正常登录会把彼此挤掉甚至被用来打挂登录。
+        // 0 关闭该限流，改由 RateLimit 中间件按 IP 限流（/api/v1/captcha/* 各 30 次/分钟）。
+        'rate_limit' => [
+            'max'    => 0,
+            'window' => 60,
+        ],
         // 默认难度: easy=2个点 | medium=3个点 | hard=4个点
         'default_difficulty' => getenv('POSTER_CAPTCHA_DIFFICULTY') ?: 'medium',
 
-         // null = 使用程序化生成
-        // Background image directory; null = procedural generation
-        'background_dir' =>base_path() .'/public/img',
+        // null = 使用程序化生成。poster-php 用 GLOB_BRACE 扫描背景图目录，
+        // musl/Alpine 平台（生产 Docker 镜像）没有该常量且不支持该 flag，会直接抛错；
+        // 无 GLOB_BRACE 时退回程序化背景，保证各 PHP 版本/镜像行为一致。
+        'background_dir' => defined('GLOB_BRACE') ? base_path() . '/public/img' : null,
 
         // 程序化背景风格 / Procedural background styles
         // Available: 'minimal', 'vibrant', 'natural'

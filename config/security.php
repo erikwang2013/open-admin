@@ -45,7 +45,8 @@ return [
         'prototype_pollution' => ['enabled' => true, 'mode' => 'block'],
         'websocket'         => ['enabled' => true, 'mode' => 'block'],
         'cors'              => ['enabled' => true, 'mode' => 'block'],
-        'dns_rebinding'     => ['enabled' => true, 'mode' => 'block'],
+        // log: 默认 DOMAIN=localhost 部署时 Host 就是 localhost，block 会全站 403；公网真实域名可改 block
+        'dns_rebinding'     => ['enabled' => true, 'mode' => 'log'],
 
         // HTTP 协议层校验（返回专用状态码）
         'http_method' => [
@@ -72,7 +73,9 @@ return [
         ],
         'csrf_origin' => [
             'enabled' => true,
-            'mode' => 'block',
+            // 接口开启 CORS 供独立部署的 Flutter Web 等跨源客户端调用：跨源请求需要先在
+            // allowed_origins 里列出来源再改 block，否则保持 log 仅记录
+            'mode' => 'log',
             'allowed_origins' => [],
         ],
     ],
@@ -85,17 +88,11 @@ return [
         'ban_duration_seconds' => 900,
     ],
 
-    // 存储 — Redis（利用已有基础设施）
+    // 存储 — 复用 support\Redis 单例（自动读取 REDIS_HOST/PORT/PASSWORD/DB 与 REDIS_PREFIX）；
+    // 包自带的 type=redis 只接受 redis_instance，未注入时会连默认 127.0.0.1 导致容器内失败
     'storage' => [
-        'type' => 'redis',
-        'redis' => [
-            'host'     => getenv('REDIS_HOST') ?: '127.0.0.1',
-            'port'     => (int) (getenv('REDIS_PORT') ?: 6379),
-            'timeout'  => 2.0,
-            'password' => getenv('REDIS_PASSWORD') ?: null,
-            'database' => (int) (getenv('REDIS_DATABASE') ?: 0),
-            'prefix'   => 'security:',
-        ],
+        'type' => 'custom',
+        'instance' => new \app\common\SecurityRedisStorage('security:'),
     ],
 
     // 拦截响应

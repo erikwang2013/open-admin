@@ -28,10 +28,13 @@ Route::get('/', function () {
 
 // ============================================================
 // 系统安装向导（无需认证，无中间件依赖）
+// 已安装（存在 runtime/install.lock）时不再注册：避免公网可达的安装入口改写 .env / 创建管理员
 // ============================================================
-Route::get('/install', [app\admin\controller\InstallController::class, 'index']);
-Route::post('/install/step2', [app\admin\controller\InstallController::class, 'step2']);
-Route::post('/install/install', [app\admin\controller\InstallController::class, 'install']);
+if (!is_file(runtime_path('install.lock'))) {
+    Route::get('/install', [app\admin\controller\InstallController::class, 'index']);
+    Route::post('/install/step2', [app\admin\controller\InstallController::class, 'step2']);
+    Route::post('/install/install', [app\admin\controller\InstallController::class, 'install']);
+}
 
 // ============================================================
 // 健康检查（全局，无需认证）

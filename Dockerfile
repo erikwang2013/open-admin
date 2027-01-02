@@ -3,12 +3,17 @@
 # Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 # ============================================================
 
-FROM php:8.3-cli-alpine
+# 支持 PHP 8.0–8.6：docker build --build-arg PHP_VERSION=8.0 .
+ARG PHP_VERSION=8.3
+FROM php:${PHP_VERSION}-cli-alpine
+
+# Alpine 镜像源，默认阿里云加速；无法访问时传 --build-arg APK_MIRROR=dl-cdn.alpinelinux.org
+ARG APK_MIRROR=mirrors.aliyun.com
 
 RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 
 # 镜像加速 + 运行时依赖（curl/unzip 保留，其余为扩展运行库）
-RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories \
+RUN sed -i "s/dl-cdn.alpinelinux.org/${APK_MIRROR}/g" /etc/apk/repositories \
     && apk update --no-cache \
     && apk add --no-cache \
         libpng \
@@ -37,9 +42,6 @@ RUN apk add --no-cache --virtual .build-deps \
         pcntl \
         mbstring \
         gd \
-        xml \
-        dom \
-        xmlwriter \
         zip \
     && pecl install redis \
     && docker-php-ext-enable opcache pcntl redis \
@@ -59,12 +61,12 @@ COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 RUN mkdir -p /app
 WORKDIR /app
 
-# 依赖安装（利用 Docker 层缓存，锁定版本可复现）
-COPY composer.json composer.lock ./
-RUN composer install --no-dev --no-interaction --optimize-autoloader \
-    && rm -rf /root/.composer/cache /tmp/*
-
+# 先拷贝源码再装依赖：优化后的 classmap 需要扫描 support/ 等目录，
+# 否则 PHP 8.0 下框架自带的 support\Db/Redis/Model 会被写入 classmap 覆盖项目的同名类。
+# 依赖不提交 composer.lock，按构建所用 PHP 版本解析兼容的依赖集合（PHP 8.0–8.6）。
 COPY . .
+RUN composer update --no-dev --no-interaction --prefer-dist --optimize-autoloader \
+    && rm -rf /root/.composer/cache /tmp/*
 
 # 运行时 / 上传目录预建，生产 compose 以宿主机目录覆盖挂载
 RUN mkdir -p /app/runtime /app/public/upload

@@ -13,7 +13,7 @@ use app\model\AdminRole;
 use InvalidArgumentException;
 use support\Request;
 use support\Response;
-use Webman\Validation\Validator;
+use app\common\Validator;
 
 /**
  * @Apidoc\Title("角色管理")
@@ -33,10 +33,11 @@ class RoleController extends BaseController
     public function index(Request $request): Response
     {
         [$page, $limit] = self::clampPage((int) $request->input('page', 1), (int) $request->input('limit', 15));
-        $keyword = trim((string) $request->input('keyword', ''));
+        $keyword = $request->input('keyword', '');
+        $keyword = is_string($keyword) ? trim($keyword) : '';
         $status = $request->input('status');
 
-        $query = AdminRole::withCount('users');
+        $query = AdminRole::withCount('users')->with('permissions');
 
         if ($keyword !== '') {
             $query->where(function ($q) use ($keyword) {
@@ -44,7 +45,7 @@ class RoleController extends BaseController
                   ->orWhere('slug', 'like', "%{$keyword}%");
             });
         }
-        if ($status !== null && $status !== '') {
+        if ($status !== null && $status !== '' && is_scalar($status)) {
             $query->where('status', (int) $status);
         }
 
@@ -53,7 +54,20 @@ class RoleController extends BaseController
                       ->limit($limit)
                       ->orderBy('id', 'asc')
                       ->get()
-                      ->map(fn($role) => $this->encodeIds($role->toArray()));
+                      ->map(function ($role) {
+                          $data = $this->encodeIds($role->toArray());
+                          // 编辑弹框靠该字段回显已选权限；缺失会把角色权限清空
+                          unset($data['permissions']);
+                          $data['permissions'] = $role->permissions
+                              ->map(fn ($perm) => [
+                                  'id'   => $this->encodeId((int) $perm->id),
+                                  'name' => $perm->name,
+                                  'slug' => $perm->slug,
+                              ])
+                              ->values()
+                              ->all();
+                          return $data;
+                      });
 
         return $this->success([
             'list' => $list,
@@ -117,6 +131,15 @@ class RoleController extends BaseController
             return $this->fail($e->getMessage(), 422);
         }
 
+        $adminId = (int) ($request->adminId ?? 0);
+        if ($permissionIds !== null && !RbacService::canGrantPermissions($adminId, $permissionIds)) {
+            return $this->fail('无权授予超出自身权限的权限', 403);
+        }
+
+        if (AdminRole::where('slug', $request->input('slug'))->exists()) {
+            return $this->fail('角色标识已存在', 422);
+        }
+
         $role = new AdminRole();
         $role->id = $this->generateId();
         $role->name = $request->input('name');
@@ -149,7 +172,10 @@ class RoleController extends BaseController
      */
     public function update(Request $request, string $id): Response
     {
-        $id = $this->decodeId($id);
+        $id = $this->decodeIdOrFail($id);
+        if ($id instanceof Response) {
+            return $id;
+        }
         $role = AdminRole::find($id);
         if (!$role) {
             return $this->fail('角色不存在', 404);
@@ -175,9 +201,21 @@ class RoleController extends BaseController
             return $this->fail($e->getMessage(), 422);
         }
 
-        $role->name = $request->input('name', $role->name);
-        $role->description = $request->input('description', $role->description);
-        $role->status = (int) $request->input('status', $role->status);
+        $adminId = (int) ($request->adminId ?? 0);
+        $currentPermissionIds = $role->permissions()->get()
+            ->map(static fn ($perm) => (int) $perm->id)
+            ->all();
+        $touchedPermissionIds = array_values(array_unique(array_merge(
+            $currentPermissionIds,
+            $permissionIds ?? []
+        )));
+        if (!RbacService::canGrantPermissions($adminId, $touchedPermissionIds)) {
+            return $this->fail('无权修改超出自身权限的角色', 403);
+        }
+
+        $role->name = $request->input('name') ?? $role->name;
+        $role->description = $request->input('description') ?? $role->description;
+        $role->status = $request->input('status') === null ? (int) $role->status : (int) $request->input('status');
         $role->save();
 
         if ($permissionIds !== null) {
@@ -200,7 +238,10 @@ class RoleController extends BaseController
      */
     public function destroy(Request $request, string $id): Response
     {
-        $id = $this->decodeId($id);
+        $id = $this->decodeIdOrFail($id);
+        if ($id instanceof Response) {
+            return $id;
+        }
         $role = AdminRole::find($id);
         if (!$role) {
             return $this->fail('角色不存在', 404);
@@ -209,7 +250,14 @@ class RoleController extends BaseController
             return $this->fail('超级管理员不可删除', 403);
         }
 
-        $adminId = $request->adminId ?? 0;
+        $adminId = (int) ($request->adminId ?? 0);
+        $currentPermissionIds = $role->permissions()->get()
+            ->map(static fn ($perm) => (int) $perm->id)
+            ->all();
+        if (!RbacService::canGrantPermissions($adminId, $currentPermissionIds)) {
+            return $this->fail('无权删除超出自身权限的角色', 403);
+        }
+
         $error = $this->confirmPassword($adminId, $request->input('password', ''), $request);
         if ($error !== null) {
             return $this->fail($error, 422);

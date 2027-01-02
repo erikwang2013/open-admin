@@ -233,6 +233,7 @@ Based on the Redis Sorted Set sliding window algorithm, executed as atomic Lua s
 |------|------|
 | Default | 60/min per IP/route |
 | POST /api/v1/auth/login | 10/min |
+| POST /api/v1/captcha/generate, /verify | 30/min each (the package's built-in cross-key limiter is disabled to avoid collapsing into a shared global quota) |
 
 Exceeding the limit returns 429; response headers include X-RateLimit-Limit / Remaining / Reset / Retry-After. When Redis fails, `/api/` and `/admin/` return 503 (fail closed), while non-API paths such as `/health` and `/metrics` pass through so monitoring stays available.
 
@@ -456,7 +457,7 @@ The production stack lives in `deploy/` and runs 6 services on one machine. No f
 | Service | Image/Build | Description |
 |------|----------|------|
 | `nginx` | nginx:alpine | 80/443, TLS, static site, reverse proxy + Gzip; waits for the app health check; logs to stdout/stderr |
-| `app` | Local `Dockerfile` build | 8791 (container network only), PHP 8.3 + OPcache + redis/zip/gd (FreeType/JPEG) + webman, runs as host UID/GID |
+| `app` | Local `Dockerfile` build | 8791 (container network only), PHP 8.0–8.6 (default 8.3) + OPcache + redis/zip/gd (FreeType/JPEG) + webman, runs as host UID/GID |
 | `init` | Same app image | One-shot schema + admin creation, then exits |
 | `mysql` | mysql:8.0 | Primary database with data on a host bind mount; error/slow logs to stderr |
 | `redis` | redis:7-alpine | Cache / rate limiting / captcha, AOF persistence |
@@ -486,8 +487,7 @@ The root `docker-compose.yml` is only the 4-service (nginx/app/mysql/redis) loca
 ### 8.3 CI/CD
 
 GitHub Actions CI is defined in `.github/workflows/ci.yml`:
-- PHP syntax check (`php -l`)
-- PHPUnit unit tests
+- PHP syntax check (`php -l`) + PHPUnit tests across a PHP 8.0–8.6 matrix (each version resolves compatible dependencies; 76 tests / 139 assertions, 17 DB cases skipped locally and executed in CI with MySQL 8.0 + Redis 7)
 - Flutter static analysis (`flutter analyze`)
 - Docker image build + PHP extension checks (redis/zip/gd, GD FreeType/JPEG) + root and `deploy/` Compose config validation + `nginx -t` for both Nginx configs (release depends on the php/flutter/docker jobs)
 
@@ -499,13 +499,13 @@ The production stack's `backup` service writes daily database and upload backups
 
 ### 8.5 Monitoring
 
-The `GET /metrics` endpoint (`MetricsController`) exposes 5 gauge metrics in Prometheus text format: total HTTP requests, active users, database/Redis connection status, and memory usage.
+The `GET /metrics` endpoint (`MetricsController`) exposes 5 gauge metrics in Prometheus text format: `open_admin_active_users` (active today), `open_admin_total_users`, `open_admin_db_up`, `open_admin_redis_up`, and `open_admin_info{version,php}` (version from `config/app.php`, overridable via `APP_VERSION`). `GET /health` returns HTTP 503 when the database or Redis is unavailable.
 
 ### 8.6 Environment Requirements
 
 | Component | Minimum version | Recommended config |
 |------|---------|---------|
-| PHP | 8.3+ | 8.3+ OPcache enabled |
+| PHP | 8.0–8.6 | PHP 8.0–8.6 (default 8.3, OPcache enabled); 8.0/8.1 use EOL dependency lines — prefer 8.2+ for production |
 | MySQL | 8.0+ | Single-machine 8.0 with host-directory persistence |
 | Redis | 6.x | 7.x with AOF persistence |
 | Nginx | 1.20+ | Reverse proxy + gzip + SSL |

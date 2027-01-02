@@ -10,7 +10,7 @@ namespace app\admin\controller;
 use app\model\SystemConfig;
 use support\Request;
 use support\Response;
-use Webman\Validation\Validator;
+use app\common\Validator;
 
 /**
  * @Apidoc\Title("系统配置")
@@ -32,6 +32,7 @@ class ConfigController extends BaseController
     {
         [$page, $limit] = self::clampPage((int) $request->input('page', 1), (int) $request->input('limit', 15));
         $group = $request->input('group', '');
+        $group = is_string($group) ? $group : '';
 
         $query = SystemConfig::query();
         if ($group !== '') {
@@ -72,6 +73,8 @@ class ConfigController extends BaseController
             'group' => 'required|string|max:100',
             'key'   => 'required|string|max:100',
             'value' => 'required|string',
+            'type' => 'string|max:20',
+            'description' => 'string|max:255',
         ]);
 
         if ($validator->fails()) {
@@ -82,7 +85,7 @@ class ConfigController extends BaseController
                               ->where('key', $request->input('key'))
                               ->exists();
         if ($exists) {
-            return $this->fail(trans('messages.config_exists'), 422);
+            return $this->fail(trans('config_exists'), 422);
         }
 
         $config = new SystemConfig();
@@ -94,7 +97,7 @@ class ConfigController extends BaseController
         $config->description = $request->input('description', '');
         $config->save();
 
-        return $this->success($this->encodeIds($config->toArray()), trans('messages.create_success'));
+        return $this->success($this->encodeIds($config->toArray()), trans('create_success'));
     }
 
     /**
@@ -110,10 +113,22 @@ class ConfigController extends BaseController
      */
     public function update(Request $request, string $id): Response
     {
-        $id     = $this->decodeId($id);
+        $id     = $this->decodeIdOrFail($id);
+        if ($id instanceof Response) {
+            return $id;
+        }
         $config = SystemConfig::find($id);
         if (!$config) {
-            return $this->fail(trans('messages.config_not_found'), 404);
+            return $this->fail(trans('config_not_found'), 404);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'value' => 'string',
+            'type' => 'string|max:20',
+            'description' => 'string|max:255',
+        ]);
+        if ($validator->fails()) {
+            return $this->fail($validator->errors()->first(), 422);
         }
 
         if ($request->input('value') !== null) {
@@ -128,7 +143,7 @@ class ConfigController extends BaseController
 
         $config->save();
 
-        return $this->success($this->encodeIds($config->toArray()), trans('messages.update_success'));
+        return $this->success($this->encodeIds($config->toArray()), trans('update_success'));
     }
 
     /**
@@ -142,19 +157,23 @@ class ConfigController extends BaseController
      */
     public function destroy(Request $request, string $id): Response
     {
-        $id     = $this->decodeId($id);
+        $id     = $this->decodeIdOrFail($id);
+        if ($id instanceof Response) {
+            return $id;
+        }
         $config = SystemConfig::find($id);
         if (!$config) {
-            return $this->fail(trans('messages.config_not_found'), 404);
+            return $this->fail(trans('config_not_found'), 404);
         }
 
-        $adminId = $request->adminId ?? 0;
-        $error   = $this->confirmPassword($adminId, $request->input('password', ''), $request);
+        $adminId = (int) ($request->adminId ?? 0);
+        $password = $request->input('password', '');
+        $error   = $this->confirmPassword($adminId, is_string($password) ? $password : '', $request);
         if ($error !== null) {
             return $this->fail($error, 422);
         }
 
         $config->delete();
-        return $this->success([], trans('messages.delete_success'));
+        return $this->success([], trans('delete_success'));
     }
 }

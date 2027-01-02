@@ -29,18 +29,7 @@ class DashboardPage extends GetView<DashboardController> {
                 ),
                 const Spacer(),
                 IconButton(icon: const Icon(Icons.refresh), tooltip: '刷新', onPressed: () => controller.loadData()),
-                PopupMenuButton<String>(
-                  icon: const Icon(Icons.download),
-                  tooltip: '导出',
-                  onSelected: (type) {
-                    if (type == 'pdf') controller.exportPdf();
-                    if (type == 'excel') controller.exportExcel();
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'pdf', child: ListTile(leading: Icon(Icons.picture_as_pdf), title: Text('导出PDF'), dense: true)),
-                    PopupMenuItem(value: 'excel', child: ListTile(leading: Icon(Icons.table_chart), title: Text('导出Excel'), dense: true)),
-                  ],
-                ),
+                IconButton(icon: const Icon(Icons.picture_as_pdf), tooltip: '导出PDF', onPressed: () => controller.exportPdf()),
               ],
             ),
             const SizedBox(height: 24),

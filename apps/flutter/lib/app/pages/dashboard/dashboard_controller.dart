@@ -103,8 +103,4 @@ class DashboardController extends GetxController {
     ));
     await Printing.sharePdf(bytes: await pdf.save(), filename: 'dashboard_export.pdf');
   }
-
-  Future<void> exportExcel() async {
-    Get.snackbar('导出', 'Excel 导出功能已触发');
-  }
 }

@@ -36,7 +36,7 @@ class OperationLog implements MiddlewareInterface
             $log->path       = $request->path();
             $log->ip         = $request->getRealIp();
             $log->source     = $this->detectSource($request);
-            $log->input      = json_encode($input, JSON_UNESCAPED_UNICODE);
+            $log->input      = self::truncateInput((string) json_encode($input, JSON_UNESCAPED_UNICODE));
             $log->created_at = date('Y-m-d H:i:s');
             $log->save();
         } catch (\Throwable $e) {
@@ -44,6 +44,18 @@ class OperationLog implements MiddlewareInterface
         }
 
         return $response;
+    }
+
+    /**
+     * 截断过长请求体以适配 TEXT(64KB) 列，避免大请求导致审计记录写入失败被静默丢弃
+     */
+    public static function truncateInput(string $json, int $maxBytes = 60000): string
+    {
+        if (strlen($json) <= $maxBytes) {
+            return $json;
+        }
+        $marker = '...[truncated]';
+        return mb_strcut($json, 0, $maxBytes - strlen($marker), 'UTF-8') . $marker;
     }
 
     /**

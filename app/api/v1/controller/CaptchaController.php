@@ -93,8 +93,10 @@ class CaptchaController
         $type  = $request->input('type', 'click');
         $clicks = $request->input('clicks', []);
 
-        if (empty($key) || empty($clicks)) {
-            return json(['code' => 422, 'message' => trans('messages.captcha_missing'), 'data' => []]);
+        if (!is_string($key) || $key === ''
+            || !is_string($type) || !in_array($type, ['click', 'slider', 'rotate'], true)
+            || empty($clicks)) {
+            return json(['code' => 422, 'message' => trans('captcha_missing'), 'data' => []]);
         }
 
         $valid = captcha_verify($key, $type, $clicks);
@@ -106,7 +108,7 @@ class CaptchaController
 
         return json([
             'code' => $valid ? 0 : 422,
-            'message' => $valid ? trans('messages.captcha_verify_pass') : trans('messages.captcha_verify_fail'),
+            'message' => $valid ? trans('captcha_verify_pass') : trans('captcha_verify_fail'),
             'data' => ['valid' => $valid],
         ]);
     }

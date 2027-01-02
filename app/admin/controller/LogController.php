@@ -40,22 +40,30 @@ class LogController extends BaseController
         $startDate = $request->input('start_date');
         $endDate   = $request->input('end_date');
 
+        $userId    = is_scalar($userId) && $userId !== '' ? (string) $userId : null;
+        $action    = is_string($action) && $action !== '' ? $action : null;
+        $path      = is_string($path) && $path !== '' ? $path : null;
+        $dateRegex = '/^\d{4}-\d{2}-\d{2}$/';
+        $startDate = is_string($startDate) && preg_match($dateRegex, $startDate) ? $startDate : null;
+        $endDate   = is_string($endDate) && preg_match($dateRegex, $endDate) ? $endDate : null;
+
         $query = OperationLog::with('user');
 
-        if ($userId) {
+        if ($userId !== null) {
             $query->where('user_id', $userId);
         }
-        if ($action) {
+        if ($action !== null) {
             $query->where('action', $action);
         }
-        if ($path) {
+        if ($path !== null) {
             $query->where('path', 'like', "%{$path}%");
         }
-        if ($startDate) {
-            $query->whereDate('created_at', '>=', $startDate);
+        // 区间比较代替 whereDate，created_at 索引可用
+        if ($startDate !== null) {
+            $query->where('created_at', '>=', $startDate . ' 00:00:00');
         }
-        if ($endDate) {
-            $query->whereDate('created_at', '<=', $endDate);
+        if ($endDate !== null) {
+            $query->where('created_at', '<', date('Y-m-d 00:00:00', strtotime($endDate . ' +1 day')));
         }
 
         $total = $query->count();

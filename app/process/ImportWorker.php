@@ -9,6 +9,7 @@ namespace app\process;
 
 use app\admin\controller\ImportController;
 use app\common\ImportJobService;
+use app\common\SnowflakeService;
 use support\Log;
 use support\Redis;
 use Workerman\Timer;
@@ -29,8 +30,12 @@ class ImportWorker
     /** processing_at 距现在不足该秒数时可能仍在执行，恢复时先跳过并稍后重试 */
     private const RECOVER_GRACE = 60;
 
+    /** Snowflake 节点偏移：webman 工作进程占用 0/1，导入 worker 错开避免同毫秒撞主键 */
+    private const SNOWFLAKE_OFFSET = 16;
+
     public function onWorkerStart(Worker $worker): void
     {
+        SnowflakeService::setWorkerOffset(self::SNOWFLAKE_OFFSET);
         $this->recover();
         $this->sweepStaleFiles();
         Timer::add(self::TICK_INTERVAL, [$this, 'tick']);

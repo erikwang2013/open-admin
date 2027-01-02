@@ -11,7 +11,7 @@
 >
 > 项目官网：[中文](https://package.erik.xyz/open-admin/) · [English](https://package.erik.xyz/open-admin/en/) · [本地源码](site/index.html)（响应式静态站点，无后端依赖）
 
-> [English](docs/translations/README.en.md) | [架构设计图](docs/ARCHITECTURE.md) | [设计文档](docs/DESIGN.md) | [安全架构](docs/SECURITY.md) | [API 参考](docs/API.md)
+> [English](docs/translations/README.en.md) | [开源版与商业版](docs/EDITIONS.md) | [架构设计图](docs/ARCHITECTURE.md) | [设计文档](docs/DESIGN.md) | [安全架构](docs/SECURITY.md) | [API 参考](docs/API.md)
 
 ## 项目宠物 · 小安
 
@@ -75,12 +75,12 @@ SVG / PNG）**不是开源资产**，版权归作者所有。未经书面许可�
 | 📊 仪表盘 | 实时统计/趋势图/分布图/最近操作 | Redis 缓存 5 分钟 |
 | 👥 用户管理 | CRUD + 批量删除/启禁用 + 角色分配 | 软删除 + 密码二次确认（5 次/5 分钟节流）；不能删除自己或最后一名启用的超管；角色分配受权限子集与目标管理边界约束 |
 | | Excel 批量导入（异步） | 202 + `job_id`，`import-worker` 串行消费队列，`/admin/import/status/{job}` 轮询；逐行校验 + 通用错误报告；5MB / 2000 行 / 32,000 单元格预检；Redis 导入锁（并发返回 409，Redis 故障失败关闭） |
-| 🔒 角色权限 | 角色 CRUD + 权限树 + 角色分配 | RBAC method.path 粒度鉴权；`GET /admin/role/options` 仅返回可授予的启用角色；内置 `super_admin` 禁改删（通配 `*` 权限） |
+| 🔒 角色权限 | 角色 CRUD + 权限树 + 角色分配 | RBAC method.path 粒度鉴权；`GET /admin/role/options` 仅返回可授予的启用角色；角色创建/更新/删除同样受权限子集边界约束（`RbacService::canGrantPermissions`），角色列表返回已选权限，禁止创建含 `*` 的权限且普通权限行中的 `*` 一律忽略；内置 `super_admin` 禁改删（通配 `*` 权限） |
 | ⚙ 系统配置 | 键值对 CRUD | 分组管理 |
-| 📋 操作审计 | 日志查询 + 来源端检测 | 8 平台自动识别；请求体 phone/email/id_card/mobile/address 递归脱敏 |
-| 📁 文件管理 | 上传/Excel 导出/PDF 导出 | 敏感数据自动脱敏；数据单元格显式字符串写入（防公式注入）；导出超过 5000 行返回 422 |
-| 🛡 安全防护 | 18 层纵深防御 | XSS/SQL注入/路径遍历/命令注入/CSRF/限流/CSP（含静态站点独立 CSP）；Redis 故障时 API/管理端 503 失败关闭 |
-| 🏥 运维 | 健康检查/metrics/API 文档/security.txt | Prometheus + OpenAPI 3.0 + 轻量 `/apidoc/` 调试页 + Docker CI |
+| 📋 操作审计 | 日志查询 + 来源端检测 | 8 平台自动识别；请求体 phone/email/id_card/mobile/address 递归脱敏；请求体超长按 UTF-8 截断至 60KB，避免 TEXT 列写入失败丢弃审计记录 |
+| 📁 文件管理 | 上传/Excel 导出/PDF 导出 | 敏感数据自动脱敏；数据单元格显式字符串写入（防公式注入）；导出超过 5000 行、未知表/筛选字段或非标量数据返回 422；非法 hashid 与非法入参返回 422 而非 500 |
+| 🛡 安全防护 | 18 层纵深防御 | XSS/SQL注入/路径遍历/命令注入/CSRF/限流/CSP（含静态站点独立 CSP）；安全中间件显式传入 Content-Type/长度/Host/Origin（webman 常驻进程无 $_SERVER 请求值）；验证码按 IP 30 次/分钟并关闭退化成全局限额的包内置限流；改密与二次确认共用 5 次/5 分钟节流；安装向导仅在无 `install.lock` 时注册；Redis 故障时 API/管理端 503 失败关闭 |
+| 🏥 运维 | 健康检查/metrics/API 文档/security.txt | `/health` 在数据库或 Redis 不可用时返回 503；Prometheus 指标 `open_admin_active_users` / `open_admin_total_users` / `open_admin_db_up` / `open_admin_redis_up` / `open_admin_info`（版本来自 `config/app.php`，`APP_VERSION` 可覆盖）+ OpenAPI 3.0 + 轻量 `/apidoc/` 调试页 + Docker CI |
 | 🌐 国际化 | 中英文切换 | Accept-Language 头 / ?lang= 参数 |
 
 ## 技术栈
@@ -88,7 +88,7 @@ SVG / PNG）**不是开源资产**，版权归作者所有。未经书面许可�
 | 层 | 技术 | 说明 |
 |---|------|------|
 | 后端框架 | webman v2 (workerman) | 超高性能 PHP 常驻进程框架 |
-| PHP 版本 | 8.3+ | |
+| PHP 版本 | 8.0–8.6 | 8.0 使用 webman 1.6 兼容线，8.1+ 使用 webman 2.x |
 | 数据库 | MySQL 8.0+ | 表前缀 `erik_`，BIGINT 非自增主键 |
 | 管理端前端 | Flutter 3.x | Web 端为 PC 管理后台风格（`apps/flutter/`） |
 | 移动端 | HarmonyOS ArkTS | 鸿蒙原生客户端（`apps/harmonyos/`），支持手机/平板/2in1 |
@@ -104,8 +104,9 @@ SVG / PNG）**不是开源资产**，版权归作者所有。未经书面许可�
 | `erikwang2013/encryptable` | 数据库存储层敏感字段自动加解密 |
 | `erikwang2013/season` | 国家旗帜数据 |
 | `erikwang2013/poster-php` | 点击验证码生成与校验 + 海报生成 |
-| `phpoffice/phpspreadsheet` | Excel 导出 |
-| `barryvdh/laravel-dompdf` | PDF 导出（基于 Dompdf） |
+| `phpoffice/phpspreadsheet` | Excel 导出（按 PHP 版本解析 2–5 兼容版本） |
+| `dompdf/dompdf` | PDF 导出（^3.1.6，含安全公告修复） |
+| `illuminate/database` 等 | ORM / 校验 / 翻译（Laravel 9–11，PHP 8.0–8.2 自动使用兼容版本） |
 
 ## 项目结构
 
@@ -135,7 +136,10 @@ open-admin/
 │   │   ├── SnowflakeService.php# Snowflake ID 生成
 │   │   ├── EncryptionService.php # 数据加解密 + 脱敏
 │   │   ├── SessionService.php  # 会话吊销（黑名单/水位线/轮换缓存/权限缓存）
-│   │   ├── RbacService.php     # RBAC 授权边界（可授予角色/目标管理边界）
+│   │   ├── RbacService.php     # RBAC 授权边界（可授予角色/权限/目标管理边界）
+│   │   ├── JwtService.php      # JWT 实例统一入口
+│   │   ├── Validator.php       # 参数校验（illuminate/validation，按 PHP 版本兼容 9–11）
+│   │   ├── SecurityRedisStorage.php # 安全包黑名单 Redis 存储（复用 support/Redis）
 │   │   └── ImportJobService.php# 导入锁/队列/任务元数据
 │   ├── middleware/             # 中间件
 │   │   ├── Cors.php            # 跨域
@@ -169,6 +173,7 @@ open-admin/
 │   ├── DESIGN.md               # 设计文档
 │   ├── SECURITY.md             # 安全架构设计
 │   ├── API.md                  # API 参考文档
+│   ├── EDITIONS.md             # 开源版与商业版对比
 │   ├── diagrams/               # 图表目录
 │   │   ├── architecture.svg    # 系统架构设计图（SVG）
 │   │   ├── features.svg        # 功能设计图（SVG）
@@ -206,7 +211,7 @@ open-admin/
 
 ## 环境要求
 
-- PHP >= 8.3
+- PHP >= 8.0（8.0–8.6 均支持；8.0 环境会按约束解析到 webman-framework 1.6 / Laravel 9 / Symfony 6.0 等 EOL 依赖，`composer.json` 关闭了 `audit.block-insecure` 以允许安装，生产环境建议使用 PHP 8.2+）
 - Composer 2.x
 - MySQL >= 8.0
 - Flutter >= 3.41（仅前端开发需要）
@@ -300,7 +305,7 @@ docker compose up -d
 # http://localhost/api/v1/...  (API)
 ```
 
-- `Dockerfile`: PHP 8.3（Alpine）+ OPcache + redis/zip/gd 扩展（GD 含 FreeType/JPEG）+ Composer
+- `Dockerfile`: PHP 8.3（Alpine，`--build-arg PHP_VERSION=8.0` 可切换 8.0–8.6）+ OPcache + redis/zip/gd 扩展（GD 含 FreeType/JPEG）+ Composer
 - `docker-compose.yml`: 4 个服务编排；app 仅在容器内网监听 8791，对外由 Nginx 暴露 80
 - `.env.docker`: Docker 环境专用环境变量
 
@@ -368,7 +373,10 @@ docker compose up -d
 - 角色分配：`role_ids`（hashid 数组）只允许授予操作者自身权限子集内的角色；非超管不得分配 `super_admin`、不得操作持有更高权限角色的账号；禁用角色的权限同样参与边界判断
 - 用户/个人中心写入前先解密并校验：`phone` ≤ 20、`email` ≤ 254、`real_name` ≤ 50
 - Excel 导入为异步任务：校验后获取 Redis `import_users_lock`（`SET NX EX 1800`，忙时 409），文件以 `0600` 存入 `runtime/imports/` 并入队，返回 202 + `job_id`；单进程 `import-worker` 串行消费，`GET /admin/import/status/{job}` 仅创建者可轮询 `queued`/`processing`/`completed`/`failed`；Redis 故障时失败关闭（503/500），不降级执行导入；`role_ids` 与用户写入同事务
-- Excel 导出数据单元格使用显式字符串类型防止公式注入；`conditions` 必须是数组且键属于导出列、值为标量，否则 422
+- Excel 导出数据单元格使用显式字符串类型防止公式注入；`conditions` 必须是数组且键属于导出列、值为标量，未知表/非法标题/非字符串列返回 422
+- 密码哈希统一使用 `password_hash(..., PASSWORD_BCRYPT, ['cost' => 10])`，固定 cost 与登录占位哈希一致（不受 PHP 8.4+ 默认 cost 12 影响）
+- 翻译键直接传 `trans('key')`，不带 `messages.` 前缀（Symfony 的 domain 是独立参数）
+- PHP 8.0–8.6 兼容：避免 8.1+ 专属语法（`never` 返回类型、`readonly` 提升等）；`support/Db.php` 提供 Capsule 数据库入口，不依赖 `webman/database` 插件（其要求 PHP 8.1+）
 
 ## 部署
 
@@ -390,7 +398,7 @@ docker compose up -d
 | 服务 | 说明 |
 |------|------|
 | `nginx` | 80/443，TLS 终止、静态官网、反向代理到 `app:8791`；日志写 stdout/stderr |
-| `app` | webman PHP 8.3 应用，容器内监听 8791，仅经 Nginx 暴露 |
+| `app` | webman PHP 8.0–8.6 应用（默认 8.3），容器内监听 8791，仅经 Nginx 暴露 |
 | `init` | 一次性初始化：建表、创建管理员，完成后退出 |
 | `mysql` | MySQL 8.0，数据持久化到宿主机目录；错误/慢日志写 stderr |
 | `redis` | Redis 7，AOF 持久化到宿主机目录；容器 384M / `--maxmemory 256mb --maxmemory-policy noeviction` |
@@ -414,14 +422,13 @@ docker compose up -d --build
 - 异地备份：备份默认留在数据库宿主机磁盘。宿主机 cron 调用 `deploy/offsite-sync.sh`（读取 `deploy/.env` 的 `OFFSITE_TARGET`，支持 rsync `user@host:/path/` 与 rclone `rclone:remote:path`）；未配置目标或备份目录为空时拒绝执行，并排除未写完的临时文件。cron 示例与执行前检查清单见 `deploy/README.md` 的「异地备份」。
 - RSA 公钥：`GET /api/v1/auth/public-key` 返回当前公钥，Flutter 登录前动态获取、失败时回退内置公钥；`--regenerate` 换钥后需确认该端点可达，依赖内置回退的旧客户端需重新构建。
 
-PHP 镜像通过 `Dockerfile` 构建，基础镜像 `php:8.3-cli-alpine`，启用 OPcache 并安装 redis/zip/gd 扩展（GD 含 FreeType/JPEG）。
+PHP 镜像通过 `Dockerfile` 构建，基础镜像 `php:${PHP_VERSION}-cli-alpine`（`ARG PHP_VERSION` 默认 8.3，可传 8.0–8.6），启用 OPcache 并安装 redis/zip/gd 扩展（GD 含 FreeType/JPEG）。依赖不锁定 `composer.lock`，按构建时的 PHP 版本解析兼容版本。
 
 ### CI/CD
 
 GitHub Actions 持续集成流水线：`.github/workflows/ci.yml`
 
-- PHP 语法检查 (`php -l`)
-- PHPUnit 单元测试（65 个测试 / 226 个断言；含锁键、刷新轮换、进程配置、会话吊销、操作日志脱敏、用户掩码、导入体积守卫，以及 `RbacBoundaryTest`、`ConfirmThrottleTest`、`PdfExportLimitTest`、`ImportAsyncTest`；CI 的 PHP job 提供 MySQL 8.0 与 Redis 7 service、安装 `zip` 扩展并将 `DB_PASSWORD` 设为 `root`，依赖服务用例实际执行；本地环境不可用时自动跳过）
+- PHP 语法检查 (`php -l`) + PHPUnit 单元测试，PHP 矩阵覆盖 8.0–8.6（各版本按自身约束解析依赖；含锁键、刷新轮换、进程配置、会话吊销、操作日志脱敏、用户掩码、导入体积守卫，以及 `RbacBoundaryTest`、`ConfirmThrottleTest`、`PdfExportLimitTest`、`ImportAsyncTest`、`InstallEnvTest`、`SecurityFilterMetaTest`；CI 的 PHP job 提供 MySQL 8.0 与 Redis 7 service、安装 `zip` 扩展并将 `DB_PASSWORD` 设为 `root`，依赖服务用例实际执行；本地环境不可用时自动跳过）
 - Flutter 静态分析 (`flutter analyze`)
 - Docker 镜像构建 + PHP 扩展检查（redis/zip/gd、GD FreeType/JPEG）+ 根目录与 `deploy/` Compose 配置校验 + 两份 Nginx 配置 `nginx -t`
 
@@ -443,6 +450,23 @@ GitHub Actions 持续集成流水线：`.github/workflows/ci.yml`
 | 微信 | 支付宝 |
 |:---:|:---:|
 | ![微信](./docs/weixinpay.png "微信") | ![支付宝](./docs/alipay.png "支付宝") |
+
+## 开源版 vs 商业版
+
+`open-admin` 是可直接运行的开源完整版：12 个功能域、18 层纵深防御、Flutter Web + HarmonyOS 客户端全部包含在开源版中，不拆分功能。商业版与开源版同源代码基线，面向商业交付提供授权、支持与定制；商业使用（含视觉资产）需取得书面授权。
+
+| 维度 | 开源版（本仓库） | 商业版 |
+|------|------------------|--------|
+| 功能范围 | 12 功能域全量：认证、仪表盘、用户、角色权限、配置、审计、文件导入导出、上传、安全、运维、国际化与多端客户端 | 同源代码基线，无额外闭源模块；可按需定制 |
+| 后端与客户端 | webman v2 + Flutter Web + HarmonyOS ArkTS | 同源 |
+| PHP 版本 | 8.0–8.6（8.0 使用 webman 1.6 兼容线，生产建议 8.2+） | 8.0–8.6（同源） |
+| 安全基线 | JWT + RBAC + 18 层纵深防御 + 操作审计 + 角色编辑权限边界 + 会话吊销失败关闭 | 同源 |
+| 测试与 CI | 76 个 PHPUnit 测试 / 139 断言（本地 17 个 DB 用例跳过，CI MySQL 8.0 + Redis 7 全量执行）；PHP 8.0–8.6 矩阵 | 同源 |
+| 授权 | 代码 MIT，视觉资产非商业授权（[ASSETS-LICENSE.md](ASSETS-LICENSE.md)）；仅限个人学习/研究与非商业使用 | 商业授权：含视觉资产商业使用、商业交付与技术支持、定制开发 |
+| 支持 | GitHub Issues 社区支持 | 商业支持与交付，联系 **erik@erik.xyz** |
+| 适用场景 | 个人学习、开源项目、内部系统原型 | 商业部署、需要视觉资产商用授权、定制开发与支持的团队 |
+
+**商业版授权与交付条款请联系：erik@erik.xyz**
 
 ## 项目授权 / Project License
 

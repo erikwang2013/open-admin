@@ -15,8 +15,11 @@ final class UserMaskHelperTest extends TestCase
 {
     private static function call(string $method, string $value): string
     {
-        // PHP >= 8.1（项目最低版本）反射可直接调用私有方法，setAccessible() 已是废弃的空操作
+        // PHP 8.0 需要 setAccessible()；8.1+ 无需设置且新版本已废弃
         $reflection = new ReflectionMethod(UserController::class, $method);
+        if (PHP_VERSION_ID < 80100) {
+            $reflection->setAccessible(true);
+        }
 
         return $reflection->invoke(null, $value);
     }
@@ -34,7 +37,20 @@ final class UserMaskHelperTest extends TestCase
     public function testEmptyValuesAreHandled(): void
     {
         self::assertSame('', self::call('maskPhone', ''));
-        self::assertSame('***@', self::call('maskEmail', ''));
+        self::assertSame('', self::call('maskEmail', ''));
+    }
+
+    public function testLooksMaskedEmailMatchesShortLocalPartMask(): void
+    {
+        $reflection = new ReflectionMethod(UserController::class, 'looksMaskedEmail');
+        if (PHP_VERSION_ID < 80100) {
+            $reflection->setAccessible(true);
+        }
+
+        self::assertTrue($reflection->invoke(null, 'a***@example.com'));
+        self::assertTrue($reflection->invoke(null, 'a**@example.com'));
+        self::assertFalse($reflection->invoke(null, 'alice@example.com'));
+        self::assertFalse($reflection->invoke(null, ''));
     }
 
     public function testNonMatchingPhoneIsUnchanged(): void

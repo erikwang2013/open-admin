@@ -27,7 +27,7 @@ function envValue(string $key, string $default = ''): string
     return ($value === false || $value === '') ? $default : $value;
 }
 
-function fail(string $message): never
+function fail(string $message): void
 {
     fwrite(STDERR, "[init-admin] {$message}\n");
     exit(1);
@@ -122,7 +122,7 @@ try {
         )->execute([
             $userId,
             $adminUsername,
-            password_hash($adminPassword, PASSWORD_BCRYPT),
+            password_hash($adminPassword, PASSWORD_BCRYPT, ['cost' => 10]),
             '系统管理员',
         ]);
 

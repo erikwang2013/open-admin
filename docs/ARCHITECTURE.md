@@ -98,6 +98,7 @@ flowchart TD
         S4["SessionService<br/>会话吊销<br/>黑名单/水位线/缓存清理"]
         S5["RbacService<br/>授权边界<br/>可授予角色/目标管理"]
         S6["ImportJobService<br/>导入锁/队列/任务元数据"]
+        S7["JwtService / Validator / SecurityRedisStorage<br/>JWT 单例 / illuminate 校验 / 安全黑名单存储"]
     end
 
     subgraph "后台进程 Background Processes"

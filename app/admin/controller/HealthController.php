@@ -32,18 +32,23 @@ class HealthController
      */
     public function index(Request $request): Response
     {
+        $database = $this->checkDb();
+        $redis = $this->checkRedis();
+        $healthy = $database === 'ok' && $redis === 'ok';
+
+        // 依赖不可用时返回 503，Docker healthcheck / 负载均衡才能感知故障
         return json([
-            'code' => 0,
-            'message' => 'success',
+            'code' => $healthy ? 0 : 503,
+            'message' => $healthy ? 'success' : 'degraded',
             'data' => [
                 'app'           => 'open-admin',
-                'version'       => '1.0',
+                'version'       => (string) config('app.version', '1.0'),
                 'php'           => PHP_VERSION,
-                'database'      => $this->checkDb(),
-                'redis'         => $this->checkRedis(),
+                'database'      => $database,
+                'redis'         => $redis,
                 'timestamp'     => time(),
             ],
-        ]);
+        ])->withStatus($healthy ? 200 : 503);
     }
 
     private function checkDb(): string

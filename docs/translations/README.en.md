@@ -9,7 +9,7 @@ A full-stack admin dashboard built on **webman v2 + Flutter**: authentication an
 >
 > Design diagrams: [System Architecture](../../docs/diagrams/architecture.svg) · [Feature Design](../../docs/diagrams/features.svg) · [Lifecycle](../../docs/diagrams/lifecycle.svg)
 
-> [中文](../../README.md) | [Architecture Diagrams](../ARCHITECTURE.en.md) | [Design Doc](../DESIGN.en.md) | [Security](../SECURITY.en.md) | [API Reference](../API.en.md)
+> [中文](../../README.md) | [Open Source vs Commercial](../EDITIONS.en.md) | [Architecture Diagrams](../ARCHITECTURE.en.md) | [Design Doc](../DESIGN.en.md) | [Security](../SECURITY.en.md) | [API Reference](../API.en.md)
 
 ## Features
 
@@ -21,12 +21,12 @@ A full-stack admin dashboard built on **webman v2 + Flutter**: authentication an
 | 📊 Dashboard | Real-time stats/trends/distribution/logs | Redis cached 5 min |
 | 👥 Users | CRUD + batch delete/toggle status + role assignment | Soft delete + password confirmation (5 failures / 5 minutes throttled); cannot delete yourself or the last enabled super admin; role grants limited to the actor's permission subset and management boundary |
 | | Excel batch import (async) | 202 + `job_id`; a single `import-worker` consumes the queue serially and `GET /admin/import/status/{job}` polls progress; row-level validation + generic error report; 5MB / 2,000 rows / 32,000 cells pre-checked; Redis import lock (HTTP 409 when busy, fail-closed when Redis is down) |
-| 🔒 Roles & Perms | Role CRUD + permission tree + role assignment | RBAC method.path granularity; `GET /admin/role/options` returns only assignable enabled roles; built-in `super_admin` cannot be edited/deleted (wildcard `*` permission) |
+| 🔒 Roles & Perms | Role CRUD + permission tree + role assignment | RBAC method.path granularity; `GET /admin/role/options` returns only assignable enabled roles; role create/update/delete are also bounded by the permission-subset rule (`RbacService::canGrantPermissions`), the role list returns selected permissions, permission slugs containing `*` are rejected and `*` rows in ordinary roles are ignored; built-in `super_admin` cannot be edited/deleted (wildcard `*` permission) |
 | ⚙ Config | Key-value CRUD | Grouped management |
-| 📋 Audit | Log query + source detection | 8 platforms auto-detected; phone/email/id_card/mobile/address masked recursively in request bodies |
-| 📁 Files | Upload/Excel export/PDF export | Sensitive data auto-masked; data cells written as explicit strings (formula-injection protection); exports over 5,000 rows return 422 |
-| 🛡 Security | 18-layer defense-in-depth | XSS/SQLi/path traversal/cmd injection/CSRF/rate limit/CSP (including per-location CSP for the static site); API/admin fail closed with 503 when Redis is down |
-| 🏥 Ops | Health check/metrics/API docs/security.txt | Prometheus + OpenAPI 3.0 + lightweight `/apidoc/` debug UI + Docker CI |
+| 📋 Audit | Log query + source detection | 8 platforms auto-detected; phone/email/id_card/mobile/address masked recursively in request bodies; bodies over 60KB are truncated on UTF-8 boundaries so TEXT writes never drop audit rows |
+| 📁 Files | Upload/Excel export/PDF export | Sensitive data auto-masked; data cells written as explicit strings (formula-injection protection); exports over 5,000 rows, unknown tables/filter fields or non-scalar data return 422; invalid hashids and malformed inputs return 422 instead of 500 |
+| 🛡 Security | 18-layer defense-in-depth | XSS/SQLi/path traversal/cmd injection/CSRF/rate limit/CSP (including per-location CSP for the static site); the security middleware passes Content-Type/length/Host/Origin explicitly (resident processes have no $_SERVER request values); captcha limited to 30/min per IP with the package's global-quota limiter disabled; password change and confirmation share a 5-per-5-minute throttle; install wizard only registered without `install.lock`; API/admin fail closed with 503 when Redis is down |
+| 🏥 Ops | Health check/metrics/API docs/security.txt | `/health` returns 503 when the database or Redis is unavailable; Prometheus gauges `open_admin_active_users` / `open_admin_total_users` / `open_admin_db_up` / `open_admin_redis_up` / `open_admin_info` (version from `config/app.php`, overridable via `APP_VERSION`) + OpenAPI 3.0 + lightweight `/apidoc/` debug UI + Docker CI |
 | 🌐 i18n | Chinese/English | Accept-Language header / ?lang= param |
 
 ## Project Pet · Xiao An
@@ -65,7 +65,7 @@ This copyright notice is permanent, must not be modified, removed, or reversed. 
 | Layer | Technology | Notes |
 |---|------|------|
 | Backend | webman v2 (workerman) | High-performance PHP daemon framework |
-| PHP | 8.3+ | |
+| PHP | 8.0–8.6 | 8.0 uses webman 1.6 compatibility line, 8.1+ uses webman 2.x |
 | Database | MySQL 8.0+ | Table prefix `erik_`, BIGINT non-auto-increment PKs |
 | Admin Frontend | Flutter 3.x | Web renders as desktop admin panel (`apps/flutter/`) |
 | Mobile | HarmonyOS ArkTS | Native HarmonyOS client (`apps/harmonyos/`), supports phone/tablet/2in1 |
@@ -81,8 +81,9 @@ This copyright notice is permanent, must not be modified, removed, or reversed. 
 | `erikwang2013/encryptable` | Database-layer sensitive field auto encryption |
 | `erikwang2013/season` | Country flag data |
 | `erikwang2013/poster-php` | Click captcha generation/verification + poster generation |
-| `phpoffice/phpspreadsheet` | Excel export |
-| `barryvdh/laravel-dompdf` | PDF export (Dompdf-based) |
+| `phpoffice/phpspreadsheet` | Excel export (resolves compatible 2–5 per PHP version) |
+| `dompdf/dompdf` | PDF export (^3.1.6, includes security advisory fixes) |
+| `illuminate/database` etc. | ORM / validation / translation (Laravel 9–11; PHP 8.0–8.2 resolve compatible versions automatically) |
 
 ## Project Structure
 
@@ -111,7 +112,10 @@ open-admin/
 │   │   ├── SnowflakeService.php
 │   │   ├── EncryptionService.php
 │   │   ├── SessionService.php  # Session revocation + permission-cache clearing
-│   │   ├── RbacService.php     # RBAC authorization boundaries
+│   │   ├── RbacService.php     # RBAC authorization boundaries (roles/permissions/target-user)
+│   │   ├── JwtService.php      # Shared JWT instance
+│   │   ├── Validator.php       # Validation via illuminate/validation (Laravel 9–11)
+│   │   ├── SecurityRedisStorage.php # Security-package blacklist storage (reuses support/Redis)
 │   │   └── ImportJobService.php# Import lock/queue/job metadata
 │   ├── middleware/             # Middleware
 │   │   ├── Cors.php            # CORS
@@ -162,7 +166,7 @@ All three diagrams are **pure hand-written SVG** (no scripts, no external font d
 
 ## Requirements
 
-- PHP >= 8.3
+- PHP >= 8.0 (8.0–8.6 supported; PHP 8.0 resolves to EOL dependencies such as webman-framework 1.6 / Laravel 9 / Symfony 6.0 and `composer.json` disables `audit.block-insecure` to allow installing them; PHP 8.2+ is recommended for production)
 - Composer 2.x
 - MySQL >= 8.0
 - Flutter >= 3.41 (frontend development only)
@@ -253,7 +257,7 @@ docker compose up -d
 # http://localhost/api/v1/...  (API)
 ```
 
-- `Dockerfile`: PHP 8.3 + OPcache + redis/zip/gd (FreeType/JPEG) + Composer, based on `php:8.3-cli`
+- `Dockerfile`: PHP 8.3 + OPcache + redis/zip/gd (FreeType/JPEG) + Composer, based on `php:8.3-cli-alpine` (`--build-arg PHP_VERSION=8.0` switches to 8.0–8.6)
 - `docker-compose.yml`: 4 services; app listens on 8791 inside the container network only, exposed through Nginx on port 80
 - `.env.docker`: Docker-specific environment variables
 
@@ -310,7 +314,10 @@ The complete API reference (response format, error codes, all endpoint details, 
 - Role assignment: `role_ids` (hashid array) may contain only roles whose permissions are a subset of the actor's; non-super admins cannot assign `super_admin`, operate on higher-permission accounts, or bypass boundaries with disabled roles
 - Decrypt and validate user/profile writes before saving: `phone` ≤ 20, `email` ≤ 254, `real_name` ≤ 50
 - Excel import is asynchronous: after validation it acquires the Redis `import_users_lock` (`SET NX EX 1800`, 409 when busy), stores the file with mode `0600` under `runtime/imports/`, enqueues it and returns 202 + `job_id`; a single `import-worker` process consumes the queue serially, and `GET /admin/import/status/{job}` lets only the creator poll `queued`/`processing`/`completed`/`failed`; Redis failures fail closed (503/500) — imports are never run without the lock; `role_ids` and user rows share one transaction
-- Excel export writes data cells as explicit strings to block formula injection; `conditions` must be an array of known columns with scalar values, otherwise 422
+- Excel export writes data cells as explicit strings to block formula injection; `conditions` must be an array of known columns with scalar values; unknown tables, non-string titles or invalid columns return 422
+- Password hashes always use `password_hash(..., PASSWORD_BCRYPT, ['cost' => 10])` so the cost matches the login dummy hash and is unaffected by PHP 8.4+ changing the default cost to 12
+- Translation keys are passed as `trans('key')` without a `messages.` prefix (Symfony's domain is a separate argument)
+- PHP 8.0–8.6 compatibility: avoid 8.1+ syntax (`never` return types, readonly promotion, etc.); `support/Db.php` provides the Capsule database entry point without the `webman/database` plugin (which requires PHP 8.1+)
 
 ## Deployment
 
@@ -332,7 +339,7 @@ The production stack lives in `deploy/` and runs `nginx`, `app`, `init` (one-sho
 | Service | Description |
 |------|------|
 | `nginx` | 80/443, TLS termination, static site, reverse proxy to `app:8791`; logs to stdout/stderr |
-| `app` | webman PHP 8.3 application, listens on 8791 inside the container network only |
+| `app` | webman PHP 8.0–8.6 application (default 8.3), listens on 8791 inside the container network only |
 | `init` | One-shot bootstrap: schema and admin user, then exits |
 | `mysql` | MySQL 8.0 with data on a host bind mount; error/slow logs to stderr |
 | `redis` | Redis 7 with AOF persistence on a host bind mount; 384M container / `--maxmemory 256mb --maxmemory-policy noeviction` |
@@ -356,14 +363,13 @@ docker compose up -d --build
 - Offsite backup: backups stay on the DB host disk by default. Host cron calls `deploy/offsite-sync.sh`, which reads `OFFSITE_TARGET` from `deploy/.env` and supports rsync (`user@host:/path/`) and rclone (`rclone:remote:path`); it refuses an unset target or empty backup directory and excludes in-progress temp files. See "Offsite copies" in `deploy/README.md` for the cron example and pre-run checklist.
 - RSA public key: `GET /api/v1/auth/public-key` returns the current public key. Flutter fetches it before login and falls back to the embedded key on failure; after `--regenerate` rotates the keypair, verify the endpoint is reachable and rebuild clients that rely on the embedded fallback.
 
-The PHP image is built from `Dockerfile`, based on `php:8.3-cli` with OPcache enabled and the redis/zip/gd extensions installed (GD with FreeType and JPEG).
+The PHP image is built from `Dockerfile`, based on `php:${PHP_VERSION}-cli-alpine` (`ARG PHP_VERSION` defaults to 8.3; pass 8.0–8.6) with OPcache enabled and the redis/zip/gd extensions installed (GD with FreeType and JPEG). Dependencies are not pinned via `composer.lock`; they resolve to versions compatible with the PHP version in use.
 
 ### CI/CD
 
 GitHub Actions CI pipeline: `.github/workflows/ci.yml`
 
-- PHP syntax check (`php -l`)
-- PHPUnit tests (65 tests / 226 assertions, including lock keys, refresh rotation, process config, session revocation, operation-log masking, user masking and import size guards, plus `RbacBoundaryTest`, `ConfirmThrottleTest`, `PdfExportLimitTest` and `ImportAsyncTest`; the CI PHP job runs MySQL 8.0 and Redis 7 services, installs the `zip` extension and sets `DB_PASSWORD=root`, so DB/Redis-dependent cases execute in CI; they skip automatically locally when services are unavailable)
+- PHP syntax check (`php -l`) + PHPUnit tests across a PHP 8.0–8.6 matrix (each version resolves compatible dependencies; 76 tests / 139 assertions locally, 17 DB cases skipped locally and executed in CI with MySQL 8.0 + Redis 7 services, `zip` extension installed and `DB_PASSWORD=root`; includes `LockKeyTest`, `RefreshRotationCacheTest`, `ProcessConfigTest`, `SessionServiceTest`, `OperationLogFilterTest`, `UserMaskHelperTest`, `ImportSizeGuardTest`, `RbacBoundaryTest`, `ConfirmThrottleTest`, `PdfExportLimitTest`, `ImportAsyncTest`, `InstallEnvTest`, `SecurityFilterMetaTest`)
 - Flutter static analysis (`flutter analyze`)
 - Docker image build + PHP extension checks (redis/zip/gd, GD FreeType/JPEG) + root and `deploy/` Compose config validation + `nginx -t` for both Nginx configs
 
@@ -385,6 +391,23 @@ See `docs/nginx-security.conf` for production reverse-proxy security hardening. 
 | WeChat | Alipay |
 |:---:|:---:|
 | ![WeChat](../weixinpay.png "WeChat") | ![Alipay](../alipay.png "Alipay") |
+
+## Open Source vs Commercial
+
+`open-admin` is a complete, runnable open-source edition: all 12 feature domains, 18 defense layers, the Flutter Web admin and the HarmonyOS client ship in the open-source edition — no feature gating. The commercial edition shares the same source baseline and adds commercial licensing, delivery, support and customization; commercial use (including visual assets) requires written authorization.
+
+| Dimension | Open Source (this repository) | Commercial |
+|-----------|-------------------------------|------------|
+| Feature scope | All 12 domains: auth, dashboard, users, roles & permissions, config, audit, import/export, upload, security, ops, i18n and multi-client apps | Same source baseline, no closed-source modules; customization on request |
+| Backend & clients | webman v2 + Flutter Web + HarmonyOS ArkTS | Same |
+| PHP version | 8.0–8.6 (8.0 uses the webman 1.6 compatibility line; 8.2+ recommended for production) | 8.0–8.6 (same) |
+| Security baseline | JWT + RBAC + 18 defense layers + operation audit + role-edit permission boundary + fail-closed session revocation | Same |
+| Tests & CI | 76 PHPUnit tests / 139 assertions (17 DB cases skipped locally, all run in CI with MySQL 8.0 + Redis 7); PHP 8.0–8.6 matrix | Same |
+| License | Code MIT; visual assets non-commercial ([ASSETS-LICENSE.md](../../ASSETS-LICENSE.md)); personal study/research and non-commercial use | Commercial license: commercial use of visual assets, commercial delivery & technical support, custom development |
+| Support | GitHub Issues community support | Commercial support and delivery via **erik@erik.xyz** |
+| Best for | Personal learning, open-source projects, internal prototypes | Commercial deployments needing visual-asset licensing, customization and support |
+
+**Commercial licensing and delivery: erik@erik.xyz**
 
 ## 项目授权 / Project License
 

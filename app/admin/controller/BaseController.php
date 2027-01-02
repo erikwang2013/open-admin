@@ -21,6 +21,8 @@ use support\Response;
  */
 class BaseController
 {
+    protected const PASSWORD_CONFIRM_THROTTLED = '密码验证失败次数过多，请 5 分钟后再试';
+
     /**
      * 成功响应
      */
@@ -54,6 +56,18 @@ class BaseController
     }
 
     /**
+     * 解码 hashid；无效 ID 返回 422 响应而不是抛异常导致 500
+     */
+    protected function decodeIdOrFail(string $hashid): int|Response
+    {
+        try {
+            return $this->decodeId($hashid);
+        } catch (\InvalidArgumentException) {
+            return $this->fail('无效的ID', 422);
+        }
+    }
+
+    /**
      * 批量编码数组中的 ID 字段
      */
     protected function encodeIds(array $data, array $idFields = ['id']): array
@@ -82,16 +96,36 @@ class BaseController
      * 敏感操作（删除、导出等）调用此方法确认身份
      *
      * @param int $adminId 当前登录用户 ID
-     * @param string $password 用户输入的密码
+     * @param mixed $password 用户输入的密码（非字符串一律视为空）
      * @return string|null 错误消息，null 表示验证通过
      */
-    protected function confirmPassword(int $adminId, string $password, Request $request): ?string
+    protected function confirmPassword(int $adminId, mixed $password, Request $request): ?string
     {
-        if (empty($password)) {
-            return trans('messages.password_confirm_required');
+        if (!is_string($password) || $password === '') {
+            return trans('password_confirm_required');
         }
 
-        // 失败计数 5 次 / 300 秒，防止已登录会话被用于反复猜测密码；Redis 故障时不阻断本次确认
+        if (!$this->consumePasswordConfirmAttempt($adminId)) {
+            return self::PASSWORD_CONFIRM_THROTTLED;
+        }
+
+        $decrypted = EncryptionService::decryptTransmission($password);
+        $admin = AdminUser::find($adminId);
+        if (!$admin || !password_verify($decrypted, $admin->password)) {
+            return trans('password_confirm_failed');
+        }
+
+        $this->clearPasswordConfirmThrottle($adminId);
+
+        return null; // 验证通过
+    }
+
+    /**
+     * 密码校验失败计数（5 次 / 300 秒），返回 false 表示超出窗口上限
+     * 删除/改密等密码验证入口统一走这里，Redis 故障时不阻断本次校验
+     */
+    protected function consumePasswordConfirmAttempt(int $adminId): bool
+    {
         $throttleKey = "pwd_confirm_fail:{$adminId}";
         try {
             // 先原子自增再判断，避免并发请求在 GET 与 INCR 之间同时通过
@@ -100,20 +134,18 @@ class BaseController
                 [$throttleKey],
                 1
             );
-            if ($attempts > 5) {
-                return '密码验证失败次数过多，请 5 分钟后再试';
-            }
-        } catch (\Throwable) {}
-
-        $decrypted = EncryptionService::decryptTransmission($password);
-        $admin = AdminUser::find($adminId);
-        if (!$admin || !password_verify($decrypted, $admin->password)) {
-            return trans('messages.password_confirm_failed');
+            return $attempts <= 5;
+        } catch (\Throwable) {
+            return true;
         }
+    }
 
-        try { Redis::del($throttleKey); } catch (\Throwable) {}
-
-        return null; // 验证通过
+    /**
+     * 密码校验成功后清零失败计数
+     */
+    protected function clearPasswordConfirmThrottle(int $adminId): void
+    {
+        try { Redis::del("pwd_confirm_fail:{$adminId}"); } catch (\Throwable) {}
     }
 
     /**

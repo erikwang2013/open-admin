@@ -6,6 +6,7 @@ import router from '@ohos.router';
 import promptAction from '@ohos.promptAction';
 import { TokenManager } from '../utils/TokenManager';
 import { apiService } from '../service/ApiService';
+import { EncryptionService } from '../service/EncryptionService';
 import { LoginResponse } from '../model/DataModels';
 
 interface CaptchaTarget {
@@ -154,7 +155,7 @@ struct LoginPage {
 
       const body: LoginRequest = {
         username: trimmedUsername,
-        password: this.password,
+        password: await EncryptionService.encrypt(this.password),
         captcha_key: captchaKey
       };
       const result = await apiService.post<LoginResponse>('/api/v1/auth/login', body);

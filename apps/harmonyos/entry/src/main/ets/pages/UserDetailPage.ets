@@ -5,6 +5,7 @@
 import router from '@ohos.router';
 import promptAction from '@ohos.promptAction';
 import { UserService, RoleService } from '../service/DataService';
+import { EncryptionService } from '../service/EncryptionService';
 import { User, RoleOption } from '../model/DataModels';
 import { LoadingView, ErrorView } from '../common/Components';
 
@@ -175,13 +176,17 @@ struct UserDetailPage {
 
     this.isSubmitting = true;
     try {
+      // 密码/手机号/邮箱与服务端约定 RSA 加密传输（失败时回退明文，服务端兼容）
+      const encryptedPassword = await EncryptionService.encrypt(this.formPassword);
+      const encryptedPhone = await EncryptionService.encrypt(this.formPhone);
+      const encryptedEmail = await EncryptionService.encrypt(this.formEmail);
       if (this.mode === 'create') {
         await UserService.create({
           username: this.formUsername,
           real_name: this.formRealName,
-          password: this.formPassword,
-          phone: this.formPhone,
-          email: this.formEmail,
+          password: encryptedPassword,
+          phone: encryptedPhone,
+          email: encryptedEmail,
           status: this.formStatus,
           role_ids: this.selectedRoleIds
         });
@@ -189,8 +194,8 @@ struct UserDetailPage {
       } else {
         await UserService.update(this.userId, {
           real_name: this.formRealName,
-          phone: this.formPhone,
-          email: this.formEmail,
+          phone: encryptedPhone,
+          email: encryptedEmail,
           status: this.formStatus
         });
         promptAction.showToast({ message: '更新成功' });
@@ -217,7 +222,7 @@ struct UserDetailPage {
       return;
     }
     try {
-      await UserService.delete(this.userId, password);
+      await UserService.delete(this.userId, await EncryptionService.encrypt(password));
       promptAction.showToast({ message: '删除成功' });
       router.back();
     } catch (e) {

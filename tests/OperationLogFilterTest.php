@@ -18,8 +18,11 @@ final class OperationLogFilterTest extends TestCase
      */
     private static function filter(array $input): array
     {
-        // PHP >= 8.1（项目最低版本）反射可直接调用私有方法，setAccessible() 已是废弃的空操作
+        // PHP 8.0 需要 setAccessible()；8.1+ 无需设置且新版本已废弃
         $method = new ReflectionMethod(OperationLog::class, 'filterSensitive');
+        if (PHP_VERSION_ID < 80100) {
+            $method->setAccessible(true);
+        }
 
         return $method->invoke(new OperationLog(), $input);
     }
@@ -91,5 +94,18 @@ final class OperationLogFilterTest extends TestCase
         ];
 
         self::assertSame($input, self::filter($input));
+    }
+
+    public function testTruncateInputKeepsJsonWithinTextColumnLimit(): void
+    {
+        $long = str_repeat('中', 40000); // 120000 字节，超过 TEXT 列上限
+        $result = OperationLog::truncateInput($long);
+
+        self::assertLessThanOrEqual(60000, strlen($result));
+        self::assertStringEndsWith('...[truncated]', $result);
+        self::assertTrue(mb_check_encoding($result, 'UTF-8'));
+
+        $short = '{"ok":1}';
+        self::assertSame($short, OperationLog::truncateInput($short));
     }
 }

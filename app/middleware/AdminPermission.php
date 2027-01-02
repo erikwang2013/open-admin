@@ -74,6 +74,10 @@ class AdminPermission
                 break;
             }
             foreach ($role->permissions as $perm) {
+                // 通配只允许来自 super_admin 角色（上方已处理），普通权限行里的 '*' 一律忽略
+                if ($perm->slug === '*') {
+                    continue;
+                }
                 $permissions[] = $perm->slug;
             }
         }

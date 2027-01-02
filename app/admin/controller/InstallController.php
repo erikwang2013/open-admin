@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace app\admin\controller;
 
 use app\common\SnowflakeService;
+use support\Log;
 use support\Request;
 use support\Response;
 
@@ -74,6 +75,8 @@ class InstallController
         $data = $request->post();
         $db = $data['db'] ?? [];
         $admin = $data['admin'] ?? [];
+        if (!is_array($db)) $db = [];
+        if (!is_array($admin)) $admin = [];
 
         $dbErrors = $this->validateDb($db);
         if ($dbErrors) {
@@ -116,7 +119,7 @@ class InstallController
                 $stmt->execute([
                     $userId,
                     $admin['username'],
-                    password_hash($admin['password'], PASSWORD_BCRYPT),
+                    password_hash($admin['password'], PASSWORD_BCRYPT, ['cost' => 10]),
                     $admin['real_name'] ?? '系统管理员',
                 ]);
 
@@ -134,7 +137,9 @@ class InstallController
 
             return response($this->renderSuccess($admin));
         } catch (\Throwable $e) {
-            return response($this->renderStep2($db, '安装失败: ' . $e->getMessage()));
+            // 异常细节只写服务端日志，页面只显示通用提示
+            Log::error('install failed: ' . $e->getMessage());
+            return response($this->renderStep2($db, '安装失败，请检查数据库配置后重试'));
         }
     }
 
@@ -142,7 +147,12 @@ class InstallController
     {
         $errors = [];
         foreach (['host' => '数据库主机', 'port' => '端口', 'database' => '数据库名', 'username' => '用户名'] as $k => $label) {
-            if (empty($db[$k])) $errors[] = "{$label} 不能为空";
+            if (!isset($db[$k]) || !is_scalar($db[$k]) || trim((string) $db[$k]) === '') {
+                $errors[] = "{$label} 不能为空";
+            }
+        }
+        if (isset($db['password']) && !is_scalar($db['password'])) {
+            $errors[] = '数据库密码格式不正确';
         }
         return $errors;
     }
@@ -150,8 +160,8 @@ class InstallController
     private function validateAdmin(array $admin): array
     {
         $errors = [];
-        if (empty($admin['username']) || strlen($admin['username']) < 3) $errors[] = '用户名至少 3 个字符';
-        if (empty($admin['password']) || strlen($admin['password']) < 6) $errors[] = '密码至少 6 个字符';
+        if (!isset($admin['username']) || !is_string($admin['username']) || strlen($admin['username']) < 3) $errors[] = '用户名至少 3 个字符';
+        if (!isset($admin['password']) || !is_string($admin['password']) || strlen($admin['password']) < 6) $errors[] = '密码至少 6 个字符';
         if (($admin['password'] ?? '') !== ($admin['password_confirm'] ?? '')) $errors[] = '两次密码不一致';
         return $errors;
     }
@@ -159,7 +169,10 @@ class InstallController
     private function testConnection(array $db): string
     {
         try { $this->getPdo($db)->query('SELECT 1'); return ''; }
-        catch (\Throwable $e) { return '数据库连接失败: ' . $e->getMessage(); }
+        catch (\Throwable $e) {
+            Log::error('install db test failed: ' . $e->getMessage());
+            return '数据库连接失败，请检查主机、端口、库名与账号密码';
+        }
     }
 
     private function getPdo(array $db): \PDO
@@ -182,12 +195,7 @@ class InstallController
             'DB_USERNAME' => $db['username'],
             'DB_PASSWORD' => $db['password'] ?? '',
         ] as $key => $val) {
-            $pattern = "/^{$key}=.*/m";
-            if (preg_match($pattern, $env)) {
-                $env = preg_replace($pattern, "{$key}={$val}", $env);
-            } else {
-                $env .= "\n{$key}={$val}";
-            }
+            $env = self::replaceEnvValue($env, $key, (string) $val);
         }
 
         // 缺失或为空时补充随机 hashids 盐值，避免空盐部署
@@ -195,12 +203,25 @@ class InstallController
             if (preg_match("/^{$key}=\S/m", $env)) {
                 continue;
             }
-            $salt = bin2hex(random_bytes(16));
-            $pattern = "/^{$key}=.*$/m";
-            $env = preg_match($pattern, $env) ? preg_replace($pattern, "{$key}={$salt}", $env) : $env . "\n{$key}={$salt}";
+            $env = self::replaceEnvValue($env, $key, bin2hex(random_bytes(16)));
         }
 
         file_put_contents($envFile, $env);
+    }
+
+    /**
+     * 写入 .env 的单个键值：值按字面量写入（preg_replace 回调不解释 $ 反向引用），
+     * 并移除换行防止注入额外的配置行
+     */
+    public static function replaceEnvValue(string $env, string $key, string $value): string
+    {
+        $value = str_replace(["\r", "\n"], '', $value);
+        $line  = $key . '=' . $value;
+        $pattern = '/^' . preg_quote($key, '/') . '=.*/m';
+        if (preg_match($pattern, $env)) {
+            return preg_replace_callback($pattern, static fn () => $line, $env);
+        }
+        return $env . "\n" . $line;
     }
 
     // ============================================================

@@ -28,4 +28,17 @@ final class ConfigWiringTest extends TestCase
 
         self::assertSame('phpunit-salt', $config['connections']['main']['salt']);
     }
+
+    public function testTranslationMessagesResolveFromMessagesDomain(): void
+    {
+        // 翻译键不带 messages. 前缀（Symfony 的 domain 是独立参数，写 messages.xxx 会原样返回键名）
+        locale('zh_CN');
+        self::assertSame('登录成功', trans('login_success'));
+        try {
+            locale('en');
+            self::assertSame('Login successful', trans('login_success'));
+        } finally {
+            locale('zh_CN');
+        }
+    }
 }

@@ -21,7 +21,9 @@ class RateLimit implements MiddlewareInterface
      * 敏感路由独立限流（键必须与 config/route.php 中的完整路径一致，含 /api/v{n} 版本前缀）
      */
     private array $sensitive = [
-        '/api/v1/auth/login' => ['limit' => 10, 'window' => 60],
+        '/api/v1/auth/login'          => ['limit' => 10, 'window' => 60],
+        '/api/v1/captcha/generate'    => ['limit' => 30, 'window' => 60],
+        '/api/v1/captcha/verify'      => ['limit' => 30, 'window' => 60],
     ];
 
     /**
@@ -79,7 +81,7 @@ LUA;
         if (empty($result[0])) {
             return json([
                 'code'    => 429,
-                'message' => trans('messages.rate_limited'),
+                'message' => trans('rate_limited'),
                 'data'    => [],
             ])->withStatus(429)->withHeaders([
                 'X-RateLimit-Limit'     => (string) $limit,

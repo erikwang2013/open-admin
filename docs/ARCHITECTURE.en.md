@@ -100,6 +100,7 @@ flowchart TD
         S4["SessionService<br/>Session Revocation<br/>Blacklist / Watermark / Cache Cleanup"]
         S5["RbacService<br/>Grant Boundaries<br/>Assignable Roles / Target Management"]
         S6["ImportJobService<br/>Import Lock / Queue / Job Metadata"]
+        S7["JwtService / Validator / SecurityRedisStorage<br/>JWT singleton / illuminate validation / security blacklist storage"]
     end
 
     subgraph "Background Processes"

@@ -195,4 +195,36 @@ final class RbacBoundaryTest extends TestCase
         // 非超级管理员不能把超级管理员角色分配出去
         self::assertNotContains($this->superRoleId(), $assignable);
     }
+
+    public function testCanGrantPermissionsChecksPermissionSlugSubset(): void
+    {
+        $p1 = $this->permission(101);
+        $p2 = $this->permission(102);
+        $actorRole = $this->role(201, [$p1]);
+        $actor     = $this->user(301, [$actorRole]);
+        $superUser = $this->user(302, [$this->superRoleId()]);
+
+        self::assertTrue(RbacService::canGrantPermissions($actor, []));
+        self::assertTrue(RbacService::canGrantPermissions($actor, [$p1]));
+        self::assertFalse(RbacService::canGrantPermissions($actor, [$p1, $p2]));
+        self::assertTrue(RbacService::canGrantPermissions($superUser, [$p1, $p2]));
+    }
+
+    public function testStarSlugPermissionRowDoesNotGrantWildcardToNonSuperRole(): void
+    {
+        $starId = $this->base + 104;
+        Db::table('admin_permission')->insert([
+            'id'        => $starId,
+            'parent_id' => 0,
+            'name'      => 'wildcard',
+            'slug'      => '*',
+            'type'      => 3,
+        ]);
+        $this->permissionIds[] = $starId;
+        $starRole = $this->role(205, [$starId]);
+        $starUser = $this->user(305, [$starRole]);
+
+        // 权限行里的 '*' 不能被当成通配通配权限
+        self::assertNotContains('*', RbacService::permissionsOf($starUser));
+    }
 }

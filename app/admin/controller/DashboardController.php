@@ -61,12 +61,25 @@ class DashboardController extends BaseController
         return $this->success($data);
     }
 
+    /**
+     * 某天的闭开区间 [当天 00:00:00, 次日 00:00:00)，区间比较可以走时间列索引
+     * （whereDate 会把列包进 DATE() 函数导致全表扫描）
+     *
+     * @return array{0: string, 1: string}
+     */
+    private static function dayBounds(string $date): array
+    {
+        $start = strtotime($date);
+        return [date('Y-m-d 00:00:00', $start), date('Y-m-d 00:00:00', strtotime('+1 day', $start))];
+    }
+
     private function getStats(string $today): array
     {
+        [$dayStart, $dayEnd] = self::dayBounds($today);
         $totalUsers = AdminUser::count();
-        $todayNew = AdminUser::whereDate('created_at', $today)->count();
-        $todayActive = AdminUser::whereDate('last_login_at', $today)->count();
-        $todayLogs = OperationLog::whereDate('created_at', $today)->count();
+        $todayNew = AdminUser::where('created_at', '>=', $dayStart)->where('created_at', '<', $dayEnd)->count();
+        $todayActive = AdminUser::where('last_login_at', '>=', $dayStart)->where('last_login_at', '<', $dayEnd)->count();
+        $todayLogs = OperationLog::where('created_at', '>=', $dayStart)->where('created_at', '<', $dayEnd)->count();
 
         return [
             [
@@ -108,21 +121,23 @@ class DashboardController extends BaseController
             $dates[] = date('Y-m-d', strtotime("+{$i} days", strtotime($startOfRange)));
         }
 
+        $rangeStart = $startOfRange . ' 00:00:00';
+
         // 一次查询获取用户每日新增数，PHP 内累加
-        $dailyNewUsers = AdminUser::whereDate('created_at', '>=', $startOfRange)
+        $dailyNewUsers = AdminUser::where('created_at', '>=', $rangeStart)
             ->selectRaw('DATE(created_at) as date, COUNT(*) as count')
             ->groupBy('date')
             ->pluck('count', 'date')
             ->toArray();
 
-        $cumulative = AdminUser::whereDate('created_at', '<', $startOfRange)->count();
+        $cumulative = AdminUser::where('created_at', '<', $rangeStart)->count();
         foreach ($dates as $date) {
             $cumulative += $dailyNewUsers[$date] ?? 0;
             $userGrowth[] = $cumulative;
         }
 
         // 一次查询获取操作日志每日数量
-        $dailyLogs = OperationLog::whereDate('created_at', '>=', $startOfRange)
+        $dailyLogs = OperationLog::where('created_at', '>=', $rangeStart)
             ->selectRaw('DATE(created_at) as date, COUNT(*) as count')
             ->groupBy('date')
             ->pluck('count', 'date')
@@ -169,8 +184,10 @@ class DashboardController extends BaseController
 
     private function calcTrend(string $modelClass): ?float
     {
-        $today = $modelClass::whereDate('created_at', date('Y-m-d'))->count();
-        $yesterday = $modelClass::whereDate('created_at', date('Y-m-d', strtotime('-1 day')))->count();
+        [$todayStart, $todayEnd] = self::dayBounds(date('Y-m-d'));
+        [$yesterdayStart, $yesterdayEnd] = self::dayBounds(date('Y-m-d', strtotime('-1 day')));
+        $today = $modelClass::where('created_at', '>=', $todayStart)->where('created_at', '<', $todayEnd)->count();
+        $yesterday = $modelClass::where('created_at', '>=', $yesterdayStart)->where('created_at', '<', $yesterdayEnd)->count();
 
         if ($yesterday === 0) {
             return $today > 0 ? 100.0 : 0.0;

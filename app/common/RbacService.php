@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace app\common;
 
+use app\model\AdminPermission;
 use app\model\AdminRole;
 use app\model\AdminUser;
 use support\Log;
@@ -77,6 +78,30 @@ class RbacService
     }
 
     /**
+     * 操作者能否授予这些权限（角色编辑接口用；超级管理员不受限）
+     * 通配符 '*' 只允许来自 super_admin 角色本身，不作为普通权限授予
+     *
+     * @param int[] $permissionIds
+     */
+    public static function canGrantPermissions(int $actorId, array $permissionIds): bool
+    {
+        if ($permissionIds === []) {
+            return true;
+        }
+        if (in_array('*', self::permissionsOf($actorId), true)) {
+            return true;
+        }
+        $slugs = AdminPermission::whereIn('id', array_map('intval', $permissionIds))
+            ->pluck('slug')
+            ->map(static fn ($slug) => (string) $slug)
+            ->filter(static fn (string $slug) => $slug !== '*')
+            ->values()
+            ->all();
+
+        return array_diff($slugs, self::permissionsOf($actorId)) === [];
+    }
+
+    /**
      * @param int[] $roleIds
      * @param bool $enabledOnly 是否只统计启用角色
      * @return string[]
@@ -98,6 +123,7 @@ class RbacService
 
         return $roles
             ->flatMap(static fn (AdminRole $role) => $role->permissions->pluck('slug'))
+            ->reject(static fn ($slug) => $slug === '*')
             ->unique()
             ->values()
             ->all();

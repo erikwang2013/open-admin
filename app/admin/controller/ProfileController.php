@@ -8,31 +8,19 @@ declare(strict_types=1);
 namespace app\admin\controller;
 
 use app\common\EncryptionService;
+use app\common\JwtService;
 use app\common\SessionService;
+use app\common\Validator;
 use app\model\AdminUser;
 use support\Request;
 use support\Response;
 use support\Redis;
-use Erikwang2013\Jwt\JWT;
-use Erikwang2013\Jwt\JWTFactory;
-use Webman\Validation\Validator;
 
 /**
  * @Apidoc\Title("个人中心")
  */
 class ProfileController extends BaseController
 {
-    private static ?JWT $jwt = null;
-
-    private static function getJWT(): JWT
-    {
-        if (self::$jwt === null) {
-            $config = config('plugin.erikwang2013.jwt.jwt', []);
-            self::$jwt = JWTFactory::createFromConfig($config);
-        }
-        return self::$jwt;
-    }
-
     /**
      * @Apidoc\Title("获取个人信息")
      * @Apidoc\Group("个人中心")
@@ -45,7 +33,7 @@ class ProfileController extends BaseController
         $adminId = $request->adminId ?? 0;
         $user    = AdminUser::find($adminId);
         if (!$user) {
-            return $this->fail(trans('messages.user_not_found'), 404);
+            return $this->fail(trans('user_not_found'), 404);
         }
 
         $data = $user->toArray();
@@ -69,7 +57,7 @@ class ProfileController extends BaseController
         $adminId = $request->adminId ?? 0;
         $user    = AdminUser::find($adminId);
         if (!$user) {
-            return $this->fail(trans('messages.user_not_found'), 404);
+            return $this->fail(trans('user_not_found'), 404);
         }
 
         // 解密后再校验，防止超长或非字符串内容写入
@@ -105,7 +93,7 @@ class ProfileController extends BaseController
         unset($data['password'], $data['id_card']);
         // phone/email 由 Encryptable cast 自动加解密，无需额外处理
 
-        return $this->success($this->encodeIds($data), trans('messages.update_success'));
+        return $this->success($this->encodeIds($data), trans('update_success'));
     }
 
     /**
@@ -122,33 +110,42 @@ class ProfileController extends BaseController
         $adminId = $request->adminId ?? 0;
         $user    = AdminUser::find($adminId);
         if (!$user) {
-            return $this->fail(trans('messages.user_not_found'), 404);
+            return $this->fail(trans('user_not_found'), 404);
         }
 
-        $oldPassword = EncryptionService::decryptTransmission($request->input('old_password', ''));
-        $newPassword = EncryptionService::decryptTransmission($request->input('new_password', ''));
+        $rawOld = $request->input('old_password', '');
+        $rawNew = $request->input('new_password', '');
+        $oldPassword = is_string($rawOld) ? EncryptionService::decryptTransmission($rawOld) : '';
+        $newPassword = is_string($rawNew) ? EncryptionService::decryptTransmission($rawNew) : '';
 
         if ($oldPassword === '' || $newPassword === '') {
-            return $this->fail(trans('messages.password_required'), 422);
+            return $this->fail(trans('password_required'), 422);
+        }
+
+        // 与会话被劫持场景下的暴力猜旧密码同限流：5 次失败 / 5 分钟
+        if (!$this->consumePasswordConfirmAttempt((int) $adminId)) {
+            return $this->fail(self::PASSWORD_CONFIRM_THROTTLED, 422);
         }
 
         if (!password_verify($oldPassword, $user->password)) {
-            return $this->fail(trans('messages.old_password_wrong'), 422);
+            return $this->fail(trans('old_password_wrong'), 422);
         }
 
         if (strlen($newPassword) < 6 || strlen($newPassword) > 32) {
-            return $this->fail(trans('messages.password_too_short'), 422);
+            return $this->fail(trans('password_too_short'), 422);
         }
+
+        $this->clearPasswordConfirmThrottle((int) $adminId);
 
         // 写库前吊销会话；失败则中止，避免密码已改但旧会话仍有效
         if (!SessionService::revokeUser((int) $adminId)) {
             return $this->sessionRevokeFailure();
         }
 
-        $user->password = password_hash($newPassword, PASSWORD_BCRYPT);
+        $user->password = password_hash($newPassword, PASSWORD_BCRYPT, ['cost' => 10]);
         $user->save();
 
-        return $this->success([], trans('messages.password_changed'));
+        return $this->success([], trans('password_changed'));
     }
 
     /**
@@ -167,23 +164,23 @@ class ProfileController extends BaseController
         $adminId = (int) ($request->adminId ?? 0);
 
         if (empty($token)) {
-            return $this->fail(trans('messages.not_logged_in'), 401);
+            return $this->fail(trans('not_logged_in'), 401);
         }
         if (!is_string($refreshToken) || $refreshToken === '') {
-            return $this->fail(trans('messages.refresh_missing'), 422);
+            return $this->fail(trans('refresh_missing'), 422);
         }
 
-        $jwt = self::getJWT();
+        $jwt = JwtService::get();
 
         // 先校验 refresh token，避免请求失败时已经把 access token 拉黑
         // 只接受当前管理员签发的 refresh token：避免登出接口被用来吊销他人令牌
         try {
             $payload = $jwt->decode($refreshToken, true);
         } catch (\Throwable $e) {
-            return $this->fail(trans('messages.refresh_invalid'), 422);
+            return $this->fail(trans('refresh_invalid'), 422);
         }
         if (($payload['token_type'] ?? '') !== 'refresh' || (int) ($payload['sub'] ?? 0) !== $adminId) {
-            return $this->fail(trans('messages.refresh_invalid'), 422);
+            return $this->fail(trans('refresh_invalid'), 422);
         }
 
         try {
@@ -210,6 +207,6 @@ class ProfileController extends BaseController
         // 吊销该用户所有轮换缓存中的新令牌对，防止旧 refresh token 重放换回有效令牌
         SessionService::revokeRotationCaches($adminId, 'refresh_rotation:' . md5($refreshToken));
 
-        return $this->success([], trans('messages.logout_success'));
+        return $this->success([], trans('logout_success'));
     }
 }

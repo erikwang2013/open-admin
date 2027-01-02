@@ -7,28 +7,16 @@ declare(strict_types=1);
 
 namespace app\middleware;
 
+use app\common\JwtService;
 use app\model\AdminUser;
 use app\common\SessionService;
 use support\Request;
 use Webman\Http\Response;
 use support\Redis;
-use Erikwang2013\Jwt\JWT;
-use Erikwang2013\Jwt\JWTFactory;
 use Erikwang2013\Jwt\JWTException;
 
 class AdminAuth
 {
-    private static ?JWT $jwt = null;
-
-    private static function getJWT(): JWT
-    {
-        if (self::$jwt === null) {
-            $config = config('plugin.erikwang2013.jwt.jwt', []);
-            self::$jwt = JWTFactory::createFromConfig($config);
-        }
-        return self::$jwt;
-    }
-
     public function process(Request $request, callable $next): Response
     {
         $header = $request->header('Authorization', '');
@@ -50,7 +38,7 @@ class AdminAuth
         }
 
         try {
-            $payload = self::getJWT()->decode($token);
+            $payload = JwtService::get()->decode($token);
             // 仅接受 access token（旧令牌无 token_type 字段，按 access 处理）
             if (($payload['token_type'] ?? 'access') !== 'access') {
                 return json(['code' => 401, 'message' => 'Token已过期或无效', 'data' => []])->withStatus(401);

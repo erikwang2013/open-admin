@@ -8,9 +8,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>open-admin 开放管理后台 | webman v2 + Flutter 全栈后台</title>
-  <meta name="description" content="open-admin 是基于 webman v2 + Flutter 的开源管理后台，内置 JWT 认证、RBAC 权限、操作审计、18 层纵深防御、Prometheus 指标与多端客户端。">
+  <meta name="description" content="open-admin 是基于 webman v2 + Flutter 的开源管理后台，支持 PHP 8.0–8.6，内置 JWT 认证、RBAC 权限、操作审计、18 层纵深防御、Prometheus 指标与多端客户端；开源版功能完整，商业版提供同源商业授权与交付支持。">
   <meta name="author" content="erik">
-  <meta name="keywords" content="open-admin,开放管理后台,webman,Flutter,RBAC,权限管理,操作审计,管理后台,开源">
+  <meta name="keywords" content="open-admin,开放管理后台,webman,Flutter,PHP 8.0–8.6,RBAC,权限管理,操作审计,管理后台,开源,商业版">
   <meta name="application-name" content="open-admin">
   <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
   <link rel="canonical" href="https://package.erik.xyz/open-admin/">
@@ -49,7 +49,8 @@
     "applicationCategory": "DeveloperApplication",
     "url": "https://package.erik.xyz/open-admin/",
     "operatingSystem": "Web, Linux, macOS, Windows, HarmonyOS",
-    "description": "基于 webman v2 + Flutter 的开源管理后台，内置 JWT 认证、RBAC 权限、操作审计、18 层纵深防御、Prometheus 指标与多端客户端。",
+    "description": "基于 webman v2 + Flutter 的开源管理后台，支持 PHP 8.0–8.6，内置 JWT 认证、RBAC 权限、操作审计、18 层纵深防御、Prometheus 指标与多端客户端。",
+    "softwareVersion": "2.1.14",
     "codeRepository": "https://github.com/erikwang2013/open-admin",
     "license": "https://github.com/erikwang2013/open-admin/blob/main/LICENSE",
     "author": {
@@ -83,6 +84,7 @@
       <nav class="primary-nav" id="primary-nav" aria-label="主导航">
         <a href="#top" aria-current="page">首页</a>
         <a href="#about">项目简介</a>
+        <a href="#editions">对比</a>
         <a href="#features">功能</a>
         <a href="#pet">小安</a>
         <a href="#architecture">架构</a>
@@ -135,7 +137,7 @@
     <section class="section about" id="about">
       <div class="about-copy" data-reveal>
         <h2>一套后台，覆盖从登录到审计的完整链路</h2>
-        <p class="section-lead">后端基于 webman v2 常驻内存进程，管理端使用 Flutter Web 的 PC 布局，移动端提供 HarmonyOS 原生客户端。数据、权限、审计与导出都在同一条链路上。</p>
+        <p class="section-lead">后端基于 webman v2 常驻内存进程（支持 PHP 8.0–8.6），管理端使用 Flutter Web 的 PC 布局，移动端提供 HarmonyOS 原生客户端。数据、权限、审计与导出都在同一条链路上。</p>
         <ul class="check-list">
           <li><strong>认证与权限</strong><span>JWT、点击验证码、账号锁定、并发会话限制与会话撤销，以及 method.path 粒度的 RBAC。</span></li>
           <li><strong>数据与审计</strong><span>Snowflake 主键、Hashids 出入参、敏感字段自动加解密、写操作自动落库。</span></li>
@@ -157,6 +159,46 @@
       </aside>
     </section>
 
+    <section class="section features" id="editions">
+      <div class="section-heading" data-reveal>
+        <h2>开源版与商业版</h2>
+        <p class="section-lead">open-admin 是可直接运行的开源完整版：12 个功能域、18 层纵深防御、Flutter Web 与 HarmonyOS 客户端全部包含在开源版内，不拆分功能。商业版与开源版同源代码基线，面向商业交付提供授权、支持与定制。</p>
+      </div>
+
+      <div class="feature-grid">
+        <article class="feature-card span-5 feature-card-tint" data-reveal>
+          <p class="card-label">开源版 · 本仓库</p>
+          <h3>完整功能，MIT 开源</h3>
+          <p>认证、RBAC、操作审计、18 层纵深防御、异步导入导出、多端客户端全部包含；PHP 8.0–8.6 全矩阵测试，社区通过 GitHub Issues 支持。</p>
+        </article>
+        <article class="feature-card span-7" data-reveal>
+          <p class="card-label">商业版 · 同源授权</p>
+          <h3>商业授权与交付支持</h3>
+          <p>同源代码基线，无额外闭源模块；包含视觉资产商业使用授权、商业交付与技术支持、按需定制开发。商业版授权与交付条款请联系 <a href="mailto:erik@erik.xyz">erik@erik.xyz</a>。</p>
+        </article>
+      </div>
+
+      <div class="endpoint-table-wrap" data-reveal>
+        <table class="endpoint-table">
+          <caption>开源版与商业版对比</caption>
+          <thead>
+            <tr><th scope="col">维度</th><th scope="col">开源版（本仓库）</th><th scope="col">商业版</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>功能范围</td><td>12 功能域全量：认证、仪表盘、用户、角色权限、配置、审计、文件导入导出、上传、安全、运维、国际化与多端客户端</td><td>同源代码基线，无额外闭源模块；可按需定制</td></tr>
+            <tr><td>后端与客户端</td><td>webman v2 + Flutter Web + HarmonyOS ArkTS</td><td>同源</td></tr>
+            <tr><td>PHP 版本</td><td>8.0–8.6（8.0 使用 webman 1.6 兼容线，生产建议 8.2+）</td><td>8.0–8.6（同源）</td></tr>
+            <tr><td>安全基线</td><td>JWT + RBAC + 18 层纵深防御 + 操作审计 + 角色编辑权限边界 + 会话吊销失败关闭</td><td>同源</td></tr>
+            <tr><td>测试与 CI</td><td>76 个 PHPUnit 测试 / 139 断言（本地 17 个 DB 用例跳过，CI MySQL 8.0 + Redis 7 全量执行）；PHP 8.0–8.6 矩阵</td><td>同源</td></tr>
+            <tr><td>授权</td><td>代码 MIT；视觉资产非商业授权（仅限个人学习/研究与非商业使用）</td><td>商业授权：含视觉资产商业使用、商业交付与技术支持、定制开发</td></tr>
+            <tr><td>支持</td><td>GitHub Issues 社区支持</td><td>商业支持与交付：erik@erik.xyz</td></tr>
+            <tr><td>适用场景</td><td>个人学习、开源项目、内部系统原型</td><td>商业部署、需要视觉资产商用授权、定制开发与支持的团队</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <a class="text-link" href="https://github.com/erikwang2013/open-admin" target="_blank" rel="noopener">开源版 GitHub 仓库 ↗</a>
+    </section>
+
     <section class="section features" id="features">
       <div class="section-heading" data-reveal>
         <h2>12 个功能域，日常管理不用拼装</h2>
@@ -168,7 +210,7 @@
           <p class="card-label">认证</p>
           <h3>登录与令牌</h3>
           <p>点击验证码（原子消费）、JWT 签发与校验、Token 黑名单，access_token 2 小时，refresh_token 14 天。刷新轮换带 60 秒宽限与并发锁，HarmonyOS 并发 401 只刷新一次。</p>
-          <p class="feature-foot">连续 5 次失败锁定 15 分钟（按账号归一化计数），同一用户最多 3 个有效 Token；密码变更、禁用或删除账号先吊销会话再写库，吊销失败返回 503；AdminAuth 拒绝已禁用账号与早于毫秒级改密水位线的令牌；登出要求并校验 refresh_token；二次确认密码采用原子节流（5 次/5 分钟）；禁止删除当前账号或移除最后一名启用的超级管理员。</p>
+          <p class="feature-foot">连续 5 次失败锁定 15 分钟（按账号归一化计数），同一用户最多 3 个有效 Token；密码变更、禁用或删除账号先吊销会话再写库，吊销失败返回 503；AdminAuth 拒绝已禁用账号与早于毫秒级改密水位线的令牌；登出要求并校验 refresh_token；二次确认密码与个人中心改密共用原子节流（5 次/5 分钟）；密码哈希固定 bcrypt cost 10（不受 PHP 8.4+ 默认值影响）；禁止删除当前账号或移除最后一名启用的超级管理员。</p>
         </article>
 
         <article class="feature-card span-3" data-reveal>
@@ -186,7 +228,7 @@
         <article class="feature-card span-4" data-reveal>
           <p class="card-label">权限</p>
           <h3>角色与权限树</h3>
-          <p>RBAC 按 method.path 校验，权限缓存按 perm_version 版本化（perm:&lt;version&gt;:&lt;id&gt;，60 秒）并在角色、权限、用户-角色变更后整体失效；分配角色要求权限不超出操作人，且目标须在可管理范围内（含禁用角色）；角色与权限入参做类型、长度与枚举校验；super_admin 角色不可编辑/删除，且至少保留一名启用的超级管理员。</p>
+          <p>RBAC 按 method.path 校验，权限缓存按 perm_version 版本化（perm:&lt;version&gt;:&lt;id&gt;，60 秒）并在角色、权限、用户-角色变更后整体失效；分配角色要求权限不超出操作人，且目标须在可管理范围内（含禁用角色）；角色编辑/删除同样受权限子集边界约束，角色列表返回已选权限，禁止创建含通配符 <code>*</code> 的权限；角色与权限入参做类型、长度与枚举校验；super_admin 角色不可编辑/删除，且至少保留一名启用的超级管理员。</p>
         </article>
 
         <article class="feature-card span-4" data-reveal>
@@ -199,7 +241,7 @@
           <p class="card-label">审计</p>
           <h3>操作日志</h3>
           <p>写操作由中间件自动落库，记录操作人、动作、IP、UA、耗时与结果；手机号、邮箱等字段自动脱敏。</p>
-          <p class="feature-foot">自动识别 8 种平台来源端，支持多条件筛选。</p>
+          <p class="feature-foot">自动识别 8 种平台来源端，支持多条件筛选；请求体超过 60KB 按 UTF-8 截断，避免 TEXT 列写入失败丢弃审计记录。</p>
         </article>
 
         <article class="feature-card span-5" data-reveal>
@@ -228,17 +270,18 @@
           </div>
           <ul class="platform-list">
             <li>CSP 与安全响应头注入，静态官网与 /apidoc/ 各自独立 CSP，Nginx 静态资源单独重复安全头</li>
-            <li>默认 60 次/分钟/IP/路由的 Lua 滑动窗口限流</li>
-            <li>Redis 故障时 /api/、/admin/ 的鉴权、限流与导入失败关闭（503）</li>
-            <li>角色分配按权限子集与目标管理边界校验，禁用角色一并评估</li>
-            <li>security.txt 遵循 RFC 9116</li>
+            <li>默认 60 次/分钟/IP/路由的 Lua 滑动窗口限流；验证码生成/校验各按 IP 30 次/分钟（已关闭在常驻进程下退化成全站共享配额的包内置限流）</li>
+            <li>安全中间件显式传入 Content-Type/长度/Host/Origin（常驻进程无 $_SERVER 请求值），Content-Type(415)/CSRF Origin/DNS Rebinding/请求体大小检测不再静默失效</li>
+            <li>Redis 故障时 /api/、/admin/ 的鉴权、限流与导入失败关闭（503）；安全黑名单存储复用 support/Redis</li>
+            <li>角色分配与角色编辑按权限子集与目标管理边界校验，禁用角色一并评估；禁止 <code>*</code> 通配权限行</li>
+            <li>安装向导仅在无 install.lock 时注册；异常细节只写服务端日志；security.txt 遵循 RFC 9116</li>
           </ul>
         </article>
 
         <article class="platform-card" data-reveal>
           <p class="card-label">运维观测</p>
           <h3>上线后看得见</h3>
-          <p>健康检查、5 项 Prometheus 指标、OpenAPI 文档与同源 /apidoc/ 调试页；单机 Docker Compose（deploy/）为每个服务设置 CPU/内存/pids 限制，Redis 容器 384M 配套 256MB maxmemory 与 noeviction（安全键不被淘汰，写满时鉴权/限流失败关闭），Nginx 等待应用健康后启动；最小权限数据库/上传备份与 offsite-sync.sh 异地同步，应用内 log-cleanup 每日分批清理（每轮最多 10 批 × 1 万行，日志保留 180 天）。CI 运行 PHPUnit（65 用例 / 226 断言，MySQL 8.0 + Redis 7 service、zip 扩展）与 Flutter analyze，并校验 PHP 扩展、Compose 与两套 Nginx 配置。</p>
+          <p>健康检查（数据库或 Redis 不可用时返回 HTTP 503）、5 项 Prometheus 指标（open_admin_active_users / total_users / db_up / redis_up / info）、OpenAPI 文档与同源 /apidoc/ 调试页；单机 Docker Compose（deploy/）为每个服务设置 CPU/内存/pids 限制，Redis 容器 384M 配套 256MB maxmemory 与 noeviction（安全键不被淘汰，写满时鉴权/限流失败关闭），Nginx 等待应用健康后启动；最小权限数据库/上传备份与 offsite-sync.sh 异地同步，应用内 log-cleanup 每日分批清理（每轮最多 10 批 × 1 万行，日志保留 180 天）。CI 运行 PHPUnit（76 用例 / 139 断言，PHP 8.0–8.6 矩阵，MySQL 8.0 + Redis 7 service、zip 扩展）与 Flutter analyze，并校验 PHP 扩展、Compose 与两套 Nginx 配置。</p>
           <a class="text-link" href="https://github.com/erikwang2013/open-admin/blob/main/docs/API.md" target="_blank" rel="noopener">API 文档</a>
         </article>
 
@@ -360,7 +403,7 @@
     <section class="section install" id="install">
       <div class="install-copy" data-reveal>
         <h2>从零到登录，四步</h2>
-        <p class="section-lead">需要 PHP 8.3+、Composer 2.x 与 MySQL 8.0+。</p>
+        <p class="section-lead">需要 PHP 8.0–8.6、Composer 2.x 与 MySQL 8.0+。</p>
 
         <ol class="install-steps">
           <li>
@@ -446,7 +489,7 @@ docker compose up -d --build
         <article class="usage-card" data-reveal>
           <p class="card-label">限流</p>
           <h3>先看响应头</h3>
-          <p>默认 60 次/分钟/IP/路由，登录接口 10 次/分钟。响应携带 X-RateLimit-Limit、Remaining、Reset，超限时读取 Retry-After；Redis 不可用时 /api/、/admin/ 返回 503。</p>
+          <p>默认 60 次/分钟/IP/路由，登录接口 10 次/分钟，验证码生成/校验各 30 次/分钟。响应携带 X-RateLimit-Limit、Remaining、Reset，超限时读取 Retry-After；Redis 不可用时 /api/、/admin/ 返回 503。</p>
         </article>
       </div>
 
@@ -497,6 +540,14 @@ docker compose up -d --build
       </div>
 
       <ol class="timeline">
+        <li data-reveal>
+          <div class="timeline-meta"><span class="version-tag">v2.1.14</span><time datetime="2027-01-02">2027-01-02</time></div>
+          <div class="timeline-body"><h3>PHP 8.0–8.6 支持与全量审计修复</h3><p>支持 PHP 8.0–8.6：composer.json 放宽约束并按 PHP 版本解析依赖（8.0 使用 webman-framework 1.6 / Laravel 9，8.1 使用 Laravel 10，8.2+ 使用 Laravel 11）；移除 composer.lock 与 webman/database、webman/validation 插件，新增 support/Db.php 与 app/common/Validator.php；Dockerfile 支持 --build-arg PHP_VERSION=8.0–8.6；CI 矩阵覆盖 PHP 8.0–8.6；全部 password_hash 固定 cost 10；修复 Alpine 下验证码 GLOB_BRACE 不可用与优化 classmap 覆盖项目 support 类等问题。审计 20 项问题清零：角色编辑/删除权限子集边界（禁止创建含 * 权限）、安全中间件显式传入请求元数据修复 5 类检测器、验证码按 IP 30 次/分钟并关闭退化成全局限额的包内限流、改密共用二次确认节流、操作日志 60KB 截断、慢查询 whereDate 改区间、安装向导随 install.lock 关闭且异常不回显、非法入参统一 422、导入 worker Snowflake 节点错开、HarmonyOS 密码/手机号/邮箱 RSA 加密、/health 依赖异常返回 503、监控指标与文档对齐；另修复全站 59 处 trans('messages.x') 返回原始键名的问题。PHPUnit 76 用例 / 139 断言。</p></div>
+        </li>
+        <li data-reveal>
+          <div class="timeline-meta"><span class="version-tag">v2.1.13</span><time datetime="2026-12-30">2026-12-30</time></div>
+          <div class="timeline-body"><h3>站点 GEO 索引</h3><p>补充 llms.txt 与 robots.txt，提供中英双语站点索引。</p></div>
+        </li>
         <li data-reveal>
           <div class="timeline-meta"><span class="version-tag">v2.1.12</span><time datetime="2026-11-01">2026-11-01</time></div>
           <div class="timeline-body"><h3>残余加固与异步导入</h3><p>会话吊销改为失败关闭：改密、禁用、删除等敏感写入先吊销会话再写库，Redis 故障返回 503；AdminAuth 校验账号状态与毫秒级改密水位线；登出必须携带并校验 refresh_token；二次确认密码改为原子 Lua 节流。权限缓存按 perm_version 版本化（perm:&lt;version&gt;:&lt;id&gt;），角色、权限、用户-角色变更后整体失效，并补齐角色与权限入参校验。手机号脱敏覆盖国家码、格式化写法与 7–10 位短号码；PDF 导出只接受标量列与单元格，表头+单元格 ≤ 30000、行数 ≤ 5000、统计卡片 ≤ 200。HarmonyOS 登出调用服务端、创建用户可选择角色、删除需提交密码。导入改为异步：POST 返回 202 + job_id，Redis 队列由单进程 import-worker 串行消费，GET /admin/import/status/{job} 仅创建者轮询，锁 1800 秒、文件 0600，Redis 故障失败关闭。Redis 使用 noeviction 保护安全键；PHPUnit 65 用例 / 226 断言，CI 补齐 zip 扩展与 MySQL 8.0 / Redis 7 service。</p></div>
@@ -601,6 +652,7 @@ docker compose up -d --build
           <a href="https://github.com/erikwang2013/open-admin" target="_blank" rel="noopener">GitHub 仓库</a>
           <a href="https://github.com/erikwang2013/open-admin/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
           <a href="https://github.com/erikwang2013/open-admin/blob/main/ASSETS-LICENSE.md" target="_blank" rel="noopener">视觉资产授权</a>
+          <a href="#editions">开源版 vs 商业版</a>
           <a href="#support">打赏支持</a>
           <a href="mailto:erik@erik.xyz">erik@erik.xyz</a>
         </div>

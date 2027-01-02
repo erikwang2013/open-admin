@@ -48,11 +48,13 @@
 
 每个检测器独立支持两种模式：
 - `block` — 检测到攻击即拦截，返回配置的状态码
-- `log` — 仅记录日志不拦截（`header_injection`、`ssti`、`nosql_injection` 默认 log 模式防误报）
+- `log` — 仅记录日志不拦截（`header_injection`、`ssti`、`nosql_injection` 默认 log 模式防误报；`dns_rebinding` 与 `csrf_origin` 同为 log 模式，避免默认 `DOMAIN=localhost` 部署与跨源客户端被误拦）
+
+`SecurityFilter` 通过 `$meta` 显式传入 `content_type`、`content_length`、`host`、`origin`：webman 常驻进程没有 `$_SERVER` 请求值，漏传会让 Content-Type(415)、CSRF Origin、DNS Rebinding、Body Size(413) 等检测器静默失效。
 
 ### 2.3 IP 攻击升级黑名单
 
-同一 IP 在 60 秒内触发 5 次攻击检测 → 自动封禁 15 分钟。存储后端可选 Redis（分布式）、File（单机JSON）或 Cache（高并发独立文件），当前配置为 Redis 存储。
+同一 IP 在 60 秒内触发 5 次攻击检测 → 自动封禁 15 分钟。存储后端可选 Redis（分布式）、File（单机JSON）或 Cache（高并发独立文件），当前配置为 `SecurityRedisStorage`：复用 `support\Redis` 单例（自动读取 `REDIS_HOST/PORT/PASSWORD/DB` 与 `REDIS_PREFIX`，键前缀 `security:`）。包自带的 `type=redis` 只接受外部注入的 `redis_instance`，未注入时会连接默认 127.0.0.1 导致容器内失败。guard/存储异常只记录日志、不阻断健康检查与指标（`/api/`、`/admin/` 仍由限流与鉴权失败关闭）。
 
 ### 2.4 安全日志
 
@@ -121,6 +123,10 @@ Lua 脚本在 Redis 服务端单线程执行，**天然原子化**，消除 TOCT
 |------|------|------|------|
 | 默认（所有路由） | 60 次/分钟 | 60s | 通用 API |
 | `/api/v1/auth/login` | 10 次/分钟 | 60s | 登录（防暴力破解） |
+| `/api/v1/captcha/generate` | 30 次/分钟 | 60s | 验证码生成（按 IP） |
+| `/api/v1/captcha/verify` | 30 次/分钟 | 60s | 验证码校验（按 IP） |
+
+> poster-php 包内置的跨 key 限流按 `session_id()/REMOTE_ADDR` 识别身份，在 webman 常驻进程中两者为空会退化成全站共享 `cli` 配额（30 次/分钟），正常登录会互相挤占甚至被用来打挂登录，已在 `config/poster.php` 关闭，由上表按 IP 限流接管。
 
 ### 响应头
 
@@ -302,7 +308,9 @@ API 权限标识格式：`{method}.{path}`
 
 **授权边界（RbacService）**：分配角色时，非超级管理员所授角色的**全部权限（含已禁用角色携带的权限）**必须在其自身权限集合内，且不能分配 `super_admin`；编辑/删除/批量删除/批量启禁用用户时，目标持有的所有角色（含已禁用）都必须可授予给操作者，否则返回 403 `无权管理该用户`。`GET /admin/role/options` 只返回当前管理员可分配的启用角色。禁用角色也参与边界判断，防止先分配禁用高权限角色、之后再启用绕过。
 
-**二次确认**：BaseController 提供 `confirmPassword()` 方法，删除用户/角色/权限/配置、批量删除等敏感操作在 Controller 层额外要求输入当前密码，防止会话劫持后被未授权操作。失败计数 `pwd_confirm_fail:<id>` 通过 Lua 原子执行 `INCR` + 首次 `EXPIRE`，上限 5 次/300 秒，超过后 5 分钟内拒绝确认；成功验证后清零。
+**角色编辑边界**：`RoleController` 的 `store`/`update`/`destroy` 通过 `RbacService::canGrantPermissions()` 校验操作者持有目标角色当前权限与本次授予权限（超管豁免），防止非超管借编辑自己的角色把全部权限加进去；角色列表返回已选 `permissions` 供编辑回显。`PermissionController::store` 禁止 `slug` 含通配符 `*`，`AdminPermission` 与 `RbacService` 忽略普通权限行中的 `*`（通配仅来自启用 `super_admin` 角色）。
+
+**二次确认**：BaseController 提供 `confirmPassword()` 方法，删除用户/角色/权限/配置、批量删除等敏感操作在 Controller 层额外要求输入当前密码，防止会话劫持后被未授权操作。失败计数 `pwd_confirm_fail:<id>` 通过 Lua 原子执行 `INCR` + 首次 `EXPIRE`，上限 5 次/300 秒，超过后 5 分钟内拒绝确认；成功验证后清零。个人中心修改密码（`updatePassword`）复用同一套 `consumePasswordConfirmAttempt()` / `clearPasswordConfirmThrottle()` 节流，防止会话被劫持后反复猜测旧密码。
 
 **超级管理员保护**：删除/批量删除/批量启禁用会拒绝当前登录账号（422），非超级管理员也不能修改、禁用、删除超级管理员目标或分配 `super_admin`（403）。写入前统计启用状态、`slug = super_admin` 的用户数，若操作后剩余为 0 则返回 422 `系统必须保留至少一名启用的超级管理员`。内置 `super_admin` 角色本身禁止编辑/删除（403）。
 
@@ -365,6 +373,8 @@ OperationLog 中间件对 POST / PUT / DELETE 请求自动记录操作日志。G
 | Android | `Android` |
 | HarmonyOS | `HarmonyOS`, `OpenHarmony` |
 | Web | 兜底默认值 |
+
+**长度截断**：请求体 JSON 超过 60KB 时按 UTF-8 边界截断并追加 `...[truncated]`，避免超过 `TEXT`(64KB) 列上限导致写入失败、审计记录被静默丢弃。
 
 **容错**：日志写入异常不阻塞业务请求（`catch (\Throwable)` 静默吞掉）。
 
@@ -570,5 +580,7 @@ Policy: https://erik.xyz/security-policy
 | 二次确认节流依赖 Redis | Redis 故障时跳过失败计数，仍执行密码校验 | 仅影响猜密码速率限制，不影响密码校验正确性；敏感写入的会话吊销另行失败关闭 |
 | 敏感写入依赖 Redis 吊销 | Redis 故障时修改密码、禁用、删除等写入在写库前中止并返回 503 | 调用方可重试；不会出现数据库已变更但旧会话仍有效 |
 | 导入依赖 Redis 队列 | Redis 故障时导入返回 503/500，不会在未持锁时执行 | 监控 Redis 并告警；恢复后重新发起导入，已落盘文件由失败清理逻辑删除 |
-| PHP ≥ 8.4 的 bcrypt 默认 cost 变化 | 8.4 起 `PASSWORD_BCRYPT` 默认 cost 由 10 升至 12，新用户哈希更慢；登录占位哈希固定 cost 10，时间差可能重新出现；2000 行导入耗时与 1800 秒锁 TTL 余量下降 | 生产固定 PHP 8.3（见 Dockerfile）；升级 8.4 前评估登录耗时与导入锁 TTL，并把占位哈希 cost 调整到与存储哈希一致 |
+| PHP ≥ 8.4 的 bcrypt 默认 cost 变化 | 8.4 起 `PASSWORD_BCRYPT` 默认 cost 由 10 升至 12，若沿用默认值新哈希更慢、与 cost 10 占位哈希时间差重新出现 | 所有 `password_hash` 调用显式固定 `['cost' => 10]`（8.0–8.6 行为一致），占位哈希同为 cost 10，时间差与导入耗时不受 PHP 版本影响 |
 | 权限缓存版本依赖 Redis | `perm_version` 递增失败时，旧版本缓存可能继续被读取 | 鉴权在 Redis 不可用时降级查库；旧缓存最长 60 秒自然过期，敏感权限变更后建议等待一个 TTL |
+| PHP 8.0 EOL 依赖 | PHP 8.0 环境按约束解析到 webman-framework 1.6 / Laravel 9 / Symfony 6.0 等已停止维护的依赖，存在未修复安全公告；`composer.json` 关闭了 `audit.block-insecure` 以允许安装稳定版（避免解析到 dev 分支） | 新部署优先 PHP 8.2+；`composer audit` 仍可查看公告；本项目未直接使用相关受影响组件（如 Symfony 会话/签名/代理头组件） |
+| 安全检测器部分为 log 模式 | `dns_rebinding`、`csrf_origin` 只记录不拦截（默认 localhost 部署与跨源 Flutter Web 会被 block 误拦） | 公网真实域名部署时在 `config/security.php` 将 `dns_rebinding` 改回 `block`；跨源前端在 `csrf_origin.allowed_origins` 配置来源后再改 `block` |

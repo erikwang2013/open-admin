@@ -40,8 +40,9 @@ Copyright (c) 2026 erik <erik@erik.xyz> — https://erik.xyz
 ## 技术栈
 
 ### 后端
-- PHP 8.3+, webman v2 (workerman/webman)
+- PHP 8.0–8.6, webman v2 (workerman/webman; PHP 8.0 使用 1.6 兼容线 / Laravel 9 等 EOL 依赖，生产建议 PHP 8.2+)
 - 数据库: MySQL 8.0+，表前缀 `erik_`
+- 数据访问: illuminate/database（`support/Db.php` Capsule 封装，不依赖 `webman/database` 插件；按 PHP 版本解析 Laravel 9–11）
 - 主键: BIGINT 非自增，由 `erikwang2013/snowflake-php` 生成
 - API 层 ID 加解密: `erikwang2013/hashids`
 - JWT 认证: `erikwang2013/jwt-webman`
@@ -184,6 +185,12 @@ open-admin/
 - **权限缓存版本**：`AdminPermission` 使用 `perm:<perm_version>:<adminId>`，TTL 60 秒；`RbacService::invalidatePermissionCaches()` 在角色、权限、用户-角色变更后递增 `perm_version`，旧键不再被读取并自然过期
 - **二次确认节流**：`BaseController::confirmPassword` 按管理员统计 `pwd_confirm_fail:<adminId>`，Lua 原子执行 `INCR` + 首次 `EXPIRE`，5 次失败/300 秒后拒绝确认，成功后清零；Redis 异常时不影响本次密码校验
 - **Redis 故障关闭**：`/api/`、`/admin/` 的鉴权与限流在 Redis 不可用时返回 503（健康检查、指标等非 API 路由放行）；AdminAuth 的数据库账号查询失败同样返回 503
+- **角色编辑权限边界**：`RoleController` 的 `store`/`update`/`destroy` 通过 `RbacService::canGrantPermissions()` 校验操作者持有目标角色当前权限与本次授予权限（超管豁免）；角色列表返回已选 `permissions`；禁止创建含 `*` 的权限，且普通权限行中的 `*` 在 `AdminPermission` / `RbacService` 中一律忽略
+- **验证码限流**：poster 包内置跨 key 限流在 webman 下会退化为全站共享 `cli` 配额，已关闭；由 `RateLimit` 对 `/api/v1/captcha/generate` 与 `/api/v1/captcha/verify` 各按 IP 30 次/分钟限流
+- **安全中间件元数据**：`SecurityFilter` 显式传入 `content_type` / `content_length` / `host` / `origin`（常驻进程无 `$_SERVER` 请求值，漏传会让 contentType/CSRF/DNS rebinding/body size 检测器失效）；`dns_rebinding` 与 `csrf_origin` 为 `log` 模式（默认 localhost 与跨源客户端不被误拦）；安全存储由 `SecurityRedisStorage` 复用 `support\Redis` 并加 `openadmin:` 前缀以外的 `security:` 前缀，guard 异常不阻断健康检查
+- **安装向导**：`config/route.php` 在存在 `runtime/install.lock` 时不注册 `/install*`；异常细节只写日志；写入 `.env` 使用字面量回调并剔除换行
+- **密码与节流**：`ProfileController::updatePassword` 与 `confirmPassword` 共用 `pwd_confirm_fail:<id>` 5 次/300 秒节流（成功清零）；所有 `password_hash` 固定 `['cost' => 10]`
+- **审计与健康检查**：操作日志 `input` 超过 60KB 按 UTF-8 截断（避免 TEXT 列写入失败被静默丢弃）；`/health` 在数据库或 Redis 不可用时返回 HTTP 503
 - **security.txt**：`/.well-known/security.txt` RFC 9116 端点
 - **Nginx 安全配置**：`docs/nginx-security.conf` 反向代理安全加固参考；静态资源在独立 location 重复安全响应头，CI 用 `nginx -t` 校验
 
@@ -288,8 +295,7 @@ docker compose up -d --build
 
 `.github/workflows/ci.yml` 定义 GitHub Actions 流水线：
 
-- PHP 语法检查 (`php -l`)
-- PHPUnit 单元测试（65 个测试 / 226 个断言；含 `LockKeyTest`、`RefreshRotationCacheTest`、`ProcessConfigTest`、`SessionServiceTest`、`OperationLogFilterTest`、`UserMaskHelperTest`、`ImportSizeGuardTest`、`RbacBoundaryTest`、`ConfirmThrottleTest`、`PdfExportLimitTest`、`ImportAsyncTest`；CI 的 PHP job 提供 MySQL 8.0 与 Redis 7 service、安装 `zip` 扩展并将 `DB_PASSWORD` 设为 `root`，依赖服务用例在 CI 中实际执行；本地环境不可用时自动跳过）
+- PHP 语法检查 (`php -l`) + PHPUnit 单元测试，PHP 矩阵覆盖 8.0–8.6（各版本 `composer update` 解析各自兼容的依赖：8.0 → webman-framework 1.6 / Laravel 9，8.1 → Laravel 10，8.2+ → Laravel 11）；CI 的 PHP job 提供 MySQL 8.0 与 Redis 7 service、安装 `zip` 扩展并将 `DB_PASSWORD` 设为 `root`，依赖服务用例在 CI 中实际执行；本地环境不可用时自动跳过
 - Flutter 静态分析 (`flutter analyze`)
 - Docker 镜像构建与运行依赖检查（`php -m` 的 redis/zip/gd，`gd_info` 的 FreeType/JPEG）
 - Compose/Nginx 配置校验：根目录 compose、临时生成的 `deploy/` compose，以及两套 Nginx 配置 `nginx -t`
@@ -304,8 +310,10 @@ docker compose up -d --build
 ### 监控
 
 `GET /metrics` 端点（`MetricsController`）输出 Prometheus text format，包含 5 个 gauge 指标：
-- `openadmin_http_requests_total` — 请求总数
-- `openadmin_active_users` — 活跃用户数
-- `openadmin_db_connection_status` — 数据库连接状态 (0/1)
-- `openadmin_redis_connection_status` — Redis 连接状态 (0/1)
-- `openadmin_memory_usage_bytes` — 内存使用量
+- `open_admin_active_users` — 今日活跃用户数
+- `open_admin_total_users` — 用户总数
+- `open_admin_db_up` — 数据库连接状态 (0/1)
+- `open_admin_redis_up` — Redis 连接状态 (0/1)
+- `open_admin_info{version,php}` — 应用版本与 PHP 版本
+
+`GET /health` 在数据库或 Redis 不可用时返回 HTTP 503。

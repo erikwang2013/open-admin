@@ -47,9 +47,18 @@ class ExportController extends BaseController
         $columns = $request->input('columns', []);
         $conditions = $request->input('conditions', []);
         $title = $request->input('title', '数据导出');
+        if (!is_string($table)) {
+            $table = '';
+        }
+        if (!is_string($title)) {
+            $title = '数据导出';
+        }
 
         // 获取导出字段映射，仅保留已知字段
         $exportColumns = $this->getExportColumns($table);
+        if ($exportColumns === []) {
+            return $this->fail('不支持的表', 422)->withStatus(422);
+        }
         if (!is_array($conditions)) {
             return $this->fail('筛选条件必须是对象', 422)->withStatus(422);
         }
@@ -62,7 +71,7 @@ class ExportController extends BaseController
                 return $this->fail('筛选条件值必须是标量', 422)->withStatus(422);
             }
         }
-        $columns = is_array($columns) ? $columns : [];
+        $columns = is_array($columns) ? array_filter($columns, 'is_string') : [];
         $columns = array_values(array_intersect($columns, array_keys($exportColumns)));
         if (empty($columns)) {
             $columns = array_keys($exportColumns);
@@ -168,6 +177,12 @@ class ExportController extends BaseController
         $type = $request->input('type', 'table');
         $title = $request->input('title', '数据导出');
         $data = $request->input('data', []);
+        if (!is_string($type) || !in_array($type, ['table', 'dashboard'], true)) {
+            $type = 'table';
+        }
+        if (!is_string($title)) {
+            $title = '数据导出';
+        }
         if (!is_array($data)) {
             return $this->fail('导出数据必须是对象', 422)->withStatus(422);
         }

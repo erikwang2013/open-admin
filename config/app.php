@@ -20,6 +20,8 @@ use support\Request;
 
 return [
     'debug' => filter_var(getenv('APP_DEBUG') ?: 'false', FILTER_VALIDATE_BOOLEAN),
+    // 应用版本号（/health 与 /metrics 输出），发版时可经 APP_VERSION 覆盖
+    'version' => getenv('APP_VERSION') ?: '2.1.14',
     'error_reporting' => E_ALL,
     'default_timezone' => 'Asia/Shanghai',
     'request_class' => Request::class,

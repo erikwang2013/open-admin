@@ -37,7 +37,9 @@ class MetricsController
         $metrics[] = '# HELP open_admin_active_users Active users today';
         $metrics[] = '# TYPE open_admin_active_users gauge';
         try {
-            $activeUsers = AdminUser::whereDate('last_login_at', date('Y-m-d'))->count();
+            $start = date('Y-m-d 00:00:00');
+            $end   = date('Y-m-d 00:00:00', strtotime('+1 day'));
+            $activeUsers = AdminUser::where('last_login_at', '>=', $start)->where('last_login_at', '<', $end)->count();
         } catch (Throwable) {
             $activeUsers = 0;
         }
@@ -74,7 +76,8 @@ class MetricsController
 
         $metrics[] = '# HELP open_admin_info Application info';
         $metrics[] = '# TYPE open_admin_info gauge';
-        $metrics[] = 'open_admin_info{version="1.0",php="' . PHP_VERSION . '"} 1';
+        $version = str_replace(['\\', '"'], ['\\\\', '\\"'], (string) config('app.version', '1.0'));
+        $metrics[] = 'open_admin_info{version="' . $version . '",php="' . PHP_VERSION . '"} 1';
 
         return response(implode("\n", $metrics) . "\n", 200, [
             'Content-Type' => 'text/plain; charset=utf-8',

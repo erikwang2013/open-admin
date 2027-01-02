@@ -10,13 +10,12 @@ namespace app\api\v1\controller;
 use app\model\AdminUser;
 use app\common\SnowflakeService;
 use app\common\EncryptionService;
+use app\common\JwtService;
 use app\common\SessionService;
 use support\Container;
 use support\Redis;
 use support\Request;
 use support\Response;
-use Erikwang2013\Jwt\JWT;
-use Erikwang2013\Jwt\JWTFactory;
 use Throwable;
 
 /**
@@ -24,22 +23,11 @@ use Throwable;
  */
 class AuthController
 {
-    private static ?JWT $jwt = null;
-
     /**
      * 固定 cost-10 占位哈希 — 用户不存在时仍执行一次 password_verify，
      * 使失败路径耗时与真实用户一致，避免响应时间泄漏用户名是否存在
      */
     private const DUMMY_PASSWORD_HASH = '$2y$10$vbWyLxn4TqPtlgtAeRJ7IuwxCFqtocDRECtrpqhlCXG8JKWHWtBlG';
-
-    private static function getJWT(): JWT
-    {
-        if (self::$jwt === null) {
-            $config = config('plugin.erikwang2013.jwt.jwt', []);
-            self::$jwt = JWTFactory::createFromConfig($config);
-        }
-        return self::$jwt;
-    }
 
     /**
      * 账号锁定键 — 已知用户按 ID 记键（与用户名大小写无关），未知用户按规范化用户名记键
@@ -71,9 +59,12 @@ class AuthController
      */
     public function login(Request $request): Response
     {
-        $username = trim((string) $request->input('username', ''));
-        $password = (string) $request->input('password', '');
-        $captchaKey = (string) $request->input('captcha_key', '');
+        $usernameInput = $request->input('username', '');
+        $passwordInput = $request->input('password', '');
+        $captchaKeyInput = $request->input('captcha_key', '');
+        $username = is_string($usernameInput) ? trim($usernameInput) : '';
+        $password = is_string($passwordInput) ? $passwordInput : '';
+        $captchaKey = is_string($captchaKeyInput) ? $captchaKeyInput : '';
 
         if ($username === '' || strlen($username) < 3 || strlen($username) > 50) {
             return json(['code' => 422, 'message' => '用户名格式不正确', 'data' => []]);
@@ -99,13 +90,12 @@ class AuthController
         [$lockKey, $failKey] = self::lockKeys($username, $user ? (int) $user->id : null);
         try {
             if (Redis::get($lockKey)) {
-                return json(['code' => 429, 'message' => trans('messages.account_locked'), 'data' => []]);
+                return json(['code' => 429, 'message' => trans('account_locked'), 'data' => []]);
             }
         } catch (\Throwable) {}
 
         // 密码解密：RSA 非对称 > AES 对称 > 明文，逐级回退保证兼容
-        $rawPassword = (string) $request->input('password', '');
-        $password = EncryptionService::decryptTransmission($rawPassword);
+        $password = EncryptionService::decryptTransmission($password);
 
         // 长度校验通过后始终执行 password_verify：用户不存在时用固定占位哈希，抹平时间差
         // （先算 $passwordOk，避免 !$user 短路掉校验）
@@ -121,21 +111,21 @@ class AuthController
                 if ($fails >= 5) {
                     Redis::setex($lockKey, 900, '1');
                     Redis::del($failKey);
-                    return json(['code' => 429, 'message' => trans('messages.account_locked'), 'data' => []]);
+                    return json(['code' => 429, 'message' => trans('account_locked'), 'data' => []]);
                 }
             } catch (\Throwable) {}
-            return json(['code' => 401, 'message' => trans('messages.invalid_credentials'), 'data' => []]);
+            return json(['code' => 401, 'message' => trans('invalid_credentials'), 'data' => []]);
         }
 
         // 登录成功：清除失败计数
         try { Redis::del($failKey); Redis::del($lockKey); } catch (\Throwable) {}
 
         if ($user->status === 0) {
-            return json(['code' => 403, 'message' => trans('messages.account_disabled'), 'data' => []]);
+            return json(['code' => 403, 'message' => trans('account_disabled'), 'data' => []]);
         }
 
         // 签发 JWT
-        $jwt = self::getJWT();
+        $jwt = JwtService::get();
         $tokenExpire   = (int)(config('plugin.erikwang2013.jwt.jwt.default_expire') ?: 7200);
         $refreshExpire = (int)(config('plugin.erikwang2013.jwt.jwt.refresh_expire') ?: 1209600);
         $issuedAt = (int) floor(microtime(true) * 1000);
@@ -153,7 +143,7 @@ class AuthController
 
         return json([
             'code'    => 0,
-            'message' => trans('messages.login_success'),
+            'message' => trans('login_success'),
             'data'    => [
                 'access_token'  => $token,
                 'refresh_token' => $refreshToken,
@@ -183,35 +173,35 @@ class AuthController
         $refreshToken = $request->input('refresh_token', '');
 
         if (empty($refreshToken) || !is_string($refreshToken)) {
-            return json(['code' => 422, 'message' => trans('messages.refresh_missing'), 'data' => []]);
+            return json(['code' => 422, 'message' => trans('refresh_missing'), 'data' => []]);
         }
 
         try {
-            $jwt = self::getJWT();
+            $jwt = JwtService::get();
             // JWT 库默认拒绝 refresh 类型，显式允许后由下方 token_type 校验把关
             $payload = $jwt->decode($refreshToken, true);
 
             // 只接受 refresh 类型令牌，防止 access_token 无限续期
             if (($payload['token_type'] ?? '') !== 'refresh') {
-                return json(['code' => 401, 'message' => trans('messages.refresh_invalid'), 'data' => []]);
+                return json(['code' => 401, 'message' => trans('refresh_invalid'), 'data' => []]);
             }
 
             $userId = (int) ($payload['sub'] ?? 0);
             $user   = AdminUser::find($userId);
             if (!$user || $user->status === 0) {
-                return json(['code' => 401, 'message' => trans('messages.refresh_invalid'), 'data' => []]);
+                return json(['code' => 401, 'message' => trans('refresh_invalid'), 'data' => []]);
             }
 
             // 密码修改后签发的旧 refresh token 一律失效（覆盖未登记的旧令牌；毫秒级水位）
             try {
                 if (SessionService::isTokenRevoked($payload, $userId)) {
-                    return json(['code' => 401, 'message' => trans('messages.refresh_invalid'), 'data' => []]);
+                    return json(['code' => 401, 'message' => trans('refresh_invalid'), 'data' => []]);
                 }
             } catch (Throwable) {
                 return json(['code' => 503, 'message' => '服务暂时不可用，请稍后再试', 'data' => []])->withStatus(503);
             }
         } catch (Throwable $e) {
-            return json(['code' => 401, 'message' => trans('messages.refresh_invalid'), 'data' => []]);
+            return json(['code' => 401, 'message' => trans('refresh_invalid'), 'data' => []]);
         }
 
         $tokenHash   = md5($refreshToken);
@@ -231,7 +221,7 @@ class AuthController
         // 缓存令牌任何一枚已吊销时删除缓存并拒绝，防止登出/改密后经缓存换回有效令牌
         $cached = self::cachedRotationPair($rotationKey, $trackedUser, $tokenHash);
         if ($cached === false) {
-            return json(['code' => 401, 'message' => trans('messages.refresh_invalid'), 'data' => []]);
+            return json(['code' => 401, 'message' => trans('refresh_invalid'), 'data' => []]);
         }
         if ($cached !== null) {
             return $this->tokenResponse($cached, $user);
@@ -252,7 +242,7 @@ class AuthController
                 usleep(100000);
                 $cached = self::cachedRotationPair($rotationKey, $trackedUser, $tokenHash);
                 if ($cached === false) {
-                    return json(['code' => 401, 'message' => trans('messages.refresh_invalid'), 'data' => []]);
+                    return json(['code' => 401, 'message' => trans('refresh_invalid'), 'data' => []]);
                 }
                 if ($cached !== null) {
                     return $this->tokenResponse($cached, $user);
@@ -265,7 +255,7 @@ class AuthController
             // 持锁后复查：并发请求可能已完成轮换
             $cached = self::cachedRotationPair($rotationKey, $trackedUser, $tokenHash);
             if ($cached === false) {
-                return json(['code' => 401, 'message' => trans('messages.refresh_invalid'), 'data' => []]);
+                return json(['code' => 401, 'message' => trans('refresh_invalid'), 'data' => []]);
             }
             if ($cached !== null) {
                 return $this->tokenResponse($cached, $user);
@@ -274,7 +264,7 @@ class AuthController
             // 已登出的 refresh token 不可再使用
             try {
                 if (Redis::get('jwt_blacklist:' . $tokenHash)) {
-                    return json(['code' => 401, 'message' => trans('messages.refresh_invalid'), 'data' => []]);
+                    return json(['code' => 401, 'message' => trans('refresh_invalid'), 'data' => []]);
                 }
             } catch (Throwable) {
                 // Redis 故障时跳过黑名单检查
@@ -329,7 +319,7 @@ class AuthController
                         }
                         Redis::del($rotationKey);
                         Redis::srem("user_refresh_rotations:{$userId}", $rotationKey);
-                        return json(['code' => 401, 'message' => trans('messages.refresh_invalid'), 'data' => []]);
+                        return json(['code' => 401, 'message' => trans('refresh_invalid'), 'data' => []]);
                     }
                 } catch (Throwable) {
                     // Redis 故障时保留本次刷新结果
@@ -351,7 +341,7 @@ class AuthController
                 ],
             ]);
         } catch (Throwable $e) {
-            return json(['code' => 401, 'message' => trans('messages.refresh_invalid'), 'data' => []]);
+            return json(['code' => 401, 'message' => trans('refresh_invalid'), 'data' => []]);
         } finally {
             // 只删除自己持有的锁，避免锁过期后误删新持有者的锁
             try {

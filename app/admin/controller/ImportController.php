@@ -17,7 +17,7 @@ use support\Log;
 use support\Redis;
 use support\Request;
 use support\Response;
-use Webman\Validation\Validator;
+use app\common\Validator;
 use XMLReader;
 use ZipArchive;
 
@@ -275,7 +275,8 @@ class ImportController extends BaseController
             return $this->fail('Excel 文件无数据', 422);
         }
 
-        $headers = array_map('strtolower', array_map('trim', $rows[0]));
+        // 数字表头单元格在 strict_types 下会让 trim() 抛 TypeError，先统一转字符串
+        $headers = array_map(static fn ($h) => strtolower(trim((string) $h)), $rows[0]);
         $colMap  = array_flip($headers);
 
         $required = ['username', 'password', 'real_name'];
@@ -355,7 +356,7 @@ class ImportController extends BaseController
                 $user = new AdminUser();
                 $user->id        = $this->generateId();
                 $user->username  = $username;
-                $user->password  = password_hash($password, PASSWORD_BCRYPT);
+                $user->password  = password_hash($password, PASSWORD_BCRYPT, ['cost' => 10]);
                 $user->real_name = $realName;
                 $user->status    = (int) $status;
                 $user->phone     = $phone;

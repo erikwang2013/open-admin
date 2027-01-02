@@ -135,6 +135,9 @@ final class PdfExportLimitTest extends TestCase
     public function testHeaderAndCellBoundary(): void
     {
         $guard = new ReflectionMethod(ExportController::class, 'pdfDataError');
+        if (PHP_VERSION_ID < 80100) {
+            $guard->setAccessible(true);
+        }
         $controller = new ExportController();
         $columns = array_fill(0, 10000, 'c');
         // 10000 个表头 + 5000 行 × 4 列 = 30000

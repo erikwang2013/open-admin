@@ -67,11 +67,24 @@ class SecurityFilter implements MiddlewareInterface
             }
         }
 
-        $threats = SecurityGuard::guard($data, [
-            'ip'     => $request->getRealIp() ?? '0.0.0.0',
-            'method' => $request->method(),
-            'uri'    => $request->path(),
-        ]);
+        $threats = [];
+        try {
+            $threats = SecurityGuard::guard($data, [
+                'ip'     => $request->getRealIp() ?? '0.0.0.0',
+                'method' => $request->method(),
+                'uri'    => $request->path(),
+                // webman 常驻进程里 $_SERVER 没有请求头，必须显式传入，
+                // 否则 content_type/csrf_origin/dns_rebinding/body_size 检测器不会触发
+                'content_type'   => (string) $request->header('content-type', ''),
+                'content_length' => (string) $request->header('content-length', ''),
+                'host'           => (string) $request->host(),
+                'origin'         => (string) $request->header('origin', ''),
+            ]);
+        } catch (\Throwable $e) {
+            // 安全存储（Redis）故障时不阻断非 API 路由（健康检查/指标），
+            // /api/ 与 /admin/ 由后续 RateLimit/AdminAuth 失败关闭
+            \support\Log::error('security guard failed: ' . $e->getMessage());
+        }
 
         if (!empty($threats) && SecurityGuard::shouldBlock($threats)) {
             return new Response(
@@ -92,7 +105,12 @@ class SecurityFilter implements MiddlewareInterface
 
         $configPath = config_path() . '/security.php';
         if (is_file($configPath)) {
-            SecurityGuard::init(require $configPath);
+            try {
+                SecurityGuard::init(require $configPath);
+            } catch (\Throwable $e) {
+                // 存储初始化失败不阻断请求，API 侧由 RateLimit/AdminAuth 失败关闭
+                \support\Log::error('security guard init failed: ' . $e->getMessage());
+            }
         }
         // 否则 SecurityGuard::guard() 会自动使用包内默认配置
 

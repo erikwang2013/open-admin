@@ -231,6 +231,7 @@ curl http://localhost:8791/api/v2/auth/login
 |------|------|
 | 默认 | 60 次/分钟/IP/路由 |
 | POST /api/v1/auth/login | 10 次/分钟 |
+| POST /api/v1/captcha/generate、/verify | 各 30 次/分钟（验证码包内置跨 key 限流已关闭，避免退化成全站共享配额） |
 
 超限返回 429，响应头包含 X-RateLimit-Limit / Remaining / Reset / Retry-After。Redis 故障时 `/api/`、`/admin/` 返回 503（失败关闭），`/health`、`/metrics` 等非 API 路径放行以保证监控可用。
 
@@ -454,7 +455,7 @@ init（一次性）：建表 + 创建管理员；backup（每日）：mysqldump 
 | 服务 | 镜像/构建 | 说明 |
 |------|----------|------|
 | `nginx` | nginx:alpine | 80/443，TLS、静态官网、反向代理 + Gzip；日志写 stdout/stderr |
-| `app` | 本地 `Dockerfile` 构建 | 8791（仅容器内网），PHP 8.3 + OPcache + redis/zip/gd（FreeType/JPEG）+ webman，以宿主机 UID/GID 运行 |
+| `app` | 本地 `Dockerfile` 构建 | 8791（仅容器内网），PHP 8.0–8.6（默认 8.3）+ OPcache + redis/zip/gd（FreeType/JPEG）+ webman，以宿主机 UID/GID 运行 |
 | `init` | 同 app 镜像 | 一次性建表 + 创建管理员，完成后退出 |
 | `mysql` | mysql:8.0 | 主数据库，数据持久化到宿主机；错误/慢日志写 stderr |
 | `redis` | redis:7-alpine | 缓存 / 限流 / 验证码，AOF 持久化 |
@@ -484,8 +485,7 @@ docker compose up -d --build
 ### 8.3 CI/CD
 
 GitHub Actions 持续集成定义在 `.github/workflows/ci.yml`：
-- PHP 语法检查 (`php -l`)
-- PHPUnit 单元测试
+- PHP 语法检查 (`php -l`) + PHPUnit 单元测试，PHP 矩阵覆盖 8.0–8.6（各版本按自身约束解析依赖；76 个测试 / 139 断言，17 个 DB 用例本地跳过、CI MySQL 8.0 + Redis 7 全量执行）
 - Flutter 静态分析 (`flutter analyze`)
 - Docker 镜像构建 + PHP 扩展检查（redis/zip/gd、GD FreeType/JPEG）+ 根目录与 `deploy/` Compose 配置校验 + 两份 Nginx 配置 `nginx -t`（release 依赖 php/flutter/docker 三个 job）
 
@@ -497,13 +497,13 @@ GitHub Actions 持续集成定义在 `.github/workflows/ci.yml`：
 
 ### 8.5 监控
 
-`GET /metrics` 端点（`MetricsController`）以 Prometheus text format 暴露 5 个 gauge 指标：HTTP 请求总数、活跃用户数、数据库/Redis 连接状态、内存使用量。
+`GET /metrics` 端点（`MetricsController`）以 Prometheus text format 暴露 5 个 gauge 指标：`open_admin_active_users`（今日活跃）、`open_admin_total_users`、`open_admin_db_up`、`open_admin_redis_up`、`open_admin_info{version,php}`（版本来自 `config/app.php`，`APP_VERSION` 可覆盖）。`GET /health` 在数据库或 Redis 不可用时返回 HTTP 503。
 
 ### 8.6 环境要求
 
 | 组件 | 最低版本 | 推荐配置 |
 |------|---------|---------|
-| PHP | 8.3+ | 8.3+ OPcache enabled |
+| PHP | 8.0–8.6 | PHP 8.0–8.6（默认 8.3，OPcache 开启）；8.0/8.1 使用 EOL 依赖线，生产建议 8.2+ |
 | MySQL | 8.0+ | 单机 8.0，宿主目录持久化 |
 | Redis | 6.x | 7.x，AOF 持久化 |
 | Nginx | 1.20+ | 反向代理 + gzip + SSL |

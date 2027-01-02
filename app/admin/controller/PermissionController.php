@@ -12,7 +12,7 @@ use app\model\AdminPermission;
 use support\Db;
 use support\Request;
 use support\Response;
-use Webman\Validation\Validator;
+use app\common\Validator;
 
 /**
  * @Apidoc\Title("权限管理")
@@ -60,6 +60,11 @@ class PermissionController extends BaseController
             return $this->fail($validator->errors()->first(), 422);
         }
 
+        // '*' 在鉴权里是通配标记，只允许 super_admin 角色产生，禁止通过接口创建
+        if (str_contains((string) $request->input('slug'), '*')) {
+            return $this->fail('权限标识不能包含通配符', 422);
+        }
+
         $perm = new AdminPermission();
         $perm->id = $this->generateId();
         $perm->parent_id = (int) $request->input('parent_id', 0);
@@ -85,7 +90,10 @@ class PermissionController extends BaseController
      */
     public function update(Request $request, string $id): Response
     {
-        $id = $this->decodeId($id);
+        $id = $this->decodeIdOrFail($id);
+        if ($id instanceof Response) {
+            return $id;
+        }
         $perm = AdminPermission::find($id);
         if (!$perm) {
             return $this->fail('权限不存在', 404);
@@ -102,10 +110,10 @@ class PermissionController extends BaseController
             return $this->fail($validator->errors()->first(), 422);
         }
 
-        $perm->name = $request->input('name', $perm->name);
-        $perm->icon = $request->input('icon', $perm->icon);
-        $perm->path = $request->input('path', $perm->path);
-        $perm->sort = (int) $request->input('sort', $perm->sort);
+        $perm->name = $request->input('name') ?? $perm->name;
+        $perm->icon = $request->input('icon') ?? $perm->icon;
+        $perm->path = $request->input('path') ?? $perm->path;
+        $perm->sort = $request->input('sort') === null ? (int) $perm->sort : (int) $request->input('sort');
         $perm->save();
 
         RbacService::invalidatePermissionCaches();
@@ -123,7 +131,10 @@ class PermissionController extends BaseController
      */
     public function destroy(Request $request, string $id): Response
     {
-        $id = $this->decodeId($id);
+        $id = $this->decodeIdOrFail($id);
+        if ($id instanceof Response) {
+            return $id;
+        }
         $perm = AdminPermission::find($id);
         if (!$perm) {
             return $this->fail('权限不存在', 404);

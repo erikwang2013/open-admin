@@ -35,15 +35,20 @@ class AppConfig {
     }
   }
 
-  /// 各环境 API 域名
+  /// 各环境 API 域名（test/prod 为占位，构建时用
+  /// `--dart-define=API_BASE_URL=https://your-api.example` 覆盖为真实地址）
   static const Map<Environment, String> _baseUrls = {
     Environment.dev:  'http://localhost:8791',
     Environment.test: 'https://test-api.example.com',
     Environment.prod: 'https://api.example.com',
   };
 
+  /// 构建参数 --dart-define=API_BASE_URL=xxx 优先覆盖环境表
+  static const String _baseUrlOverride = String.fromEnvironment('API_BASE_URL');
+
   /// 当前 API 基础地址
-  static String get baseUrl => _baseUrls[env]!;
+  static String get baseUrl =>
+      _baseUrlOverride.isNotEmpty ? _baseUrlOverride : _baseUrls[env]!;
 
   /// 环境名称
   static String get envName => env.name;

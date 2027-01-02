@@ -62,7 +62,7 @@ GET /health
   "message": "success",
   "data": {
     "app": "open-admin",
-    "version": "1.0",
+    "version": "2.1.14",
     "php": "8.3.0",
     "database": "ok",
     "redis": "ok",
@@ -71,7 +71,7 @@ GET /health
 }
 ```
 
-`database`、`redis` 取值: `"ok"` | `"unavailable"`。
+`database`、`redis` 取值: `"ok"` | `"unavailable"`。两者任一为 `unavailable` 时 HTTP 状态码返回 503，`code`/`message` 为 `503`/`degraded`，`data` 结构不变；`version` 取自 `config/app.php`（`APP_VERSION` 可覆盖）。
 
 ### 3.2 API 文档
 
@@ -92,7 +92,7 @@ POST /api/v1/captcha/generate
 ```
 
 - **认证**: 无需
-- **限流**: 全局默认 (60次/分钟)
+- **限流**: 按 IP 30 次/分钟（验证码包内置跨 key 限流在常驻进程下会退化成全站共享配额，已关闭）
 
 **请求体**:
 ```json
@@ -184,7 +184,7 @@ POST /api/v1/captcha/verify
 ```
 
 - **认证**: 无需
-- **限流**: 全局默认 (60次/分钟)
+- **限流**: 按 IP 30 次/分钟（验证码包内置跨 key 限流已关闭）
 
 **请求体** — 点击型 (`type: "click"`):
 ```json
@@ -401,34 +401,34 @@ GET /metrics
 
 **响应示例**:
 ```
-# HELP openadmin_http_requests_total Total number of HTTP requests.
-# TYPE openadmin_http_requests_total gauge
-openadmin_http_requests_total 15234
+# HELP open_admin_active_users Active users today
+# TYPE open_admin_active_users gauge
+open_admin_active_users 156
 
-# HELP openadmin_active_users Number of active users.
-# TYPE openadmin_active_users gauge
-openadmin_active_users 156
+# HELP open_admin_total_users Total registered users
+# TYPE open_admin_total_users gauge
+open_admin_total_users 1236
 
-# HELP openadmin_db_connection_status Database connection status (1=ok, 0=fail).
-# TYPE openadmin_db_connection_status gauge
-openadmin_db_connection_status 1
+# HELP open_admin_db_up Database connection status (1=up, 0=down)
+# TYPE open_admin_db_up gauge
+open_admin_db_up 1
 
-# HELP openadmin_redis_connection_status Redis connection status (1=ok, 0=fail).
-# TYPE openadmin_redis_connection_status gauge
-openadmin_redis_connection_status 1
+# HELP open_admin_redis_up Redis connection status (1=up, 0=down)
+# TYPE open_admin_redis_up gauge
+open_admin_redis_up 1
 
-# HELP openadmin_memory_usage_bytes Memory usage in bytes.
-# TYPE openadmin_memory_usage_bytes gauge
-openadmin_memory_usage_bytes 18874368
+# HELP open_admin_info Application info
+# TYPE open_admin_info gauge
+open_admin_info{version="2.1.14",php="8.3.0"} 1
 ```
 
 | 指标名 | 类型 | 说明 |
 |------|------|------|
-| `openadmin_http_requests_total` | gauge | 累计 HTTP 请求总数 |
-| `openadmin_active_users` | gauge | 当前活跃用户数（24小时内登录） |
-| `openadmin_db_connection_status` | gauge | 数据库连接状态，1=正常, 0=异常 |
-| `openadmin_redis_connection_status` | gauge | Redis 连接状态，1=正常, 0=异常 |
-| `openadmin_memory_usage_bytes` | gauge | PHP 进程当前内存使用量（bytes） |
+| `open_admin_active_users` | gauge | 今日活跃用户数（当天有登录） |
+| `open_admin_total_users` | gauge | 用户总数 |
+| `open_admin_db_up` | gauge | 数据库连接状态，1=正常, 0=异常 |
+| `open_admin_redis_up` | gauge | Redis 连接状态，1=正常, 0=异常 |
+| `open_admin_info{version,php}` | gauge | 应用版本与 PHP 版本 |
 
 ## 4. 仪表盘
 
@@ -881,6 +881,9 @@ GET /admin/role
         "description": "拥有所有权限",
         "status": 1,
         "users_count": 3,
+        "permissions": [
+          { "id": "p1p2p3p4", "name": "查看用户", "slug": "get.admin/user" }
+        ],
         "created_at": "2026-01-01 00:00:00"
       }
     ],
@@ -899,6 +902,9 @@ GET /admin/role
 | description | string | 角色描述 |
 | status | int | 1=启用, 0=禁用 |
 | users_count | int | 拥有该角色的用户数量 |
+| permissions | array | 已选权限列表（`id` 为 hashid），供编辑弹框回显 |
+
+角色编辑/删除受权限子集边界约束：非超级管理员只能修改或删除权限不超出自身权限集合的角色，否则返回 403。
 
 ### 6.2 创建角色
 
@@ -915,7 +921,7 @@ POST /admin/role
   "slug": "editor",
   "description": "内容编辑角色",
   "status": 1,
-  "permission_ids": [1, 5, 12, 15]
+  "permission_ids": ["p1p2p3p4", "p5p6p7p8"]
 }
 ```
 
@@ -925,7 +931,7 @@ POST /admin/role
 | slug | string | 是 | max:50 | 角色标识 |
 | description | string | 否 | | 角色描述，默认空字符串 |
 | status | int | 否 | | 状态，默认 1 |
-| permission_ids | array{int} | 否 | | 权限 ID 数组（原始 INT ID，非 hashid） |
+| permission_ids | array{string} | 否 | | 权限 hashid 数组；非超级管理员只能授予自身权限集合内的权限，否则 403 |
 
 **响应示例**:
 ```json
@@ -956,7 +962,7 @@ PUT /admin/role/{id}
   "name": "内容编辑",
   "description": "更新后的描述",
   "status": 1,
-  "permission_ids": [1, 5, 12, 20]
+  "permission_ids": ["p1p2p3p4", "p9p10p11p12"]
 }
 ```
 
@@ -965,7 +971,7 @@ PUT /admin/role/{id}
 | name | string | 否 | 角色名称 |
 | description | string | 否 | 描述 |
 | status | int | 否 | 0=禁用, 1=启用 |
-| permission_ids | array{int} | 否 | 权限 ID 数组，传入则同步（覆盖）角色权限 |
+| permission_ids | array{string} | 否 | 权限 hashid 数组，传入则同步（覆盖）角色权限；角色现有权限与新增权限都必须在操作者权限集合内，否则 403 |
 
 **响应示例**:
 ```json
@@ -1099,6 +1105,8 @@ GET /admin/permission
 | children | array? | 子权限列表（递归），无子节点时不包含此字段 |
 
 ### 7.2 创建权限
+
+> 权限标识 `slug` 不能包含通配符 `*`（`*` 只由内置 `super_admin` 角色产生），否则返回 422。
 
 ```
 POST /admin/permission
@@ -1566,7 +1574,7 @@ POST /admin/export/excel
 单次最多导出 5000 行（查询 `LIMIT 5001` 探测），超过时返回 HTTP 422。5000 行 × 9 列在 128M 工作进程内存限制下实测约占 65MiB，已接近安全上限；不要同时提高行数与列数上限。Excel 首行冻结、自动筛选。
 
 **可能的错误**:
-- 422: 筛选条件必须是对象 / 不支持的筛选字段 / 筛选条件值必须是标量
+- 422: 不支持的表 / 筛选条件必须是对象 / 不支持的筛选字段 / 筛选条件值必须是标量
 - 422: 导出数据超过 5000 行，请缩小筛选范围（HTTP 状态码同为 422）
 
 ### 11.2 导出 PDF
@@ -1958,7 +1966,7 @@ docker compose up -d
 
 ### 生产部署（单机 6 个服务）
 
-生产编排位于 `deploy/`，单机运行 `nginx`、`app`、`init`（一次性初始化）、`mysql`、`redis`、`backup`（每日自动备份），不依赖全文检索引擎。PHP 通过 `Dockerfile` 构建（基于 `php:8.3-cli-alpine`，启用 OPcache，安装 redis/zip/gd 扩展，GD 启用 FreeType 与 JPEG）；webman 仅在容器内网监听 8791，由 Nginx 对外暴露 80/443。
+生产编排位于 `deploy/`，单机运行 `nginx`、`app`、`init`（一次性初始化）、`mysql`、`redis`、`backup`（每日自动备份），不依赖全文检索引擎。PHP 通过 `Dockerfile` 构建（基础镜像 `php:${PHP_VERSION}-cli-alpine`，`ARG PHP_VERSION` 默认 8.3，可传 8.0–8.6；启用 OPcache，安装 redis/zip/gd 扩展，GD 启用 FreeType 与 JPEG）；webman 仅在容器内网监听 8791，由 Nginx 对外暴露 80/443。
 
 ```bash
 cd deploy

@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>open-admin Open Admin Dashboard | webman v2 + Flutter</title>
-  <meta name="description" content="open-admin is an open-source admin on webman v2 + Flutter with JWT auth, RBAC, audit, 18 defense layers, Prometheus metrics and multi-client apps.">
+  <meta name="description" content="open-admin is an open-source admin on webman v2 + Flutter supporting PHP 8.0–8.6, with JWT auth, RBAC, audit, 18 defense layers, Prometheus metrics and multi-client apps; the open-source edition is complete and a commercial edition offers same-source licensing and delivery support.">
   <meta name="author" content="erik">
-  <meta name="keywords" content="open-admin,open admin,webman,Flutter,RBAC,permissions,audit,admin dashboard,open source">
+  <meta name="keywords" content="open-admin,open admin,webman,Flutter,PHP 8.0–8.6,RBAC,permissions,audit,admin dashboard,open source,commercial">
   <meta name="application-name" content="open-admin">
   <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
   <link rel="canonical" href="https://package.erik.xyz/open-admin/en/">
@@ -44,7 +44,8 @@
   "applicationCategory": "DeveloperApplication",
   "url": "https://package.erik.xyz/open-admin/en/",
   "operatingSystem": "Web, Linux, macOS, Windows, HarmonyOS",
-  "description": "Open-source admin on webman v2 + Flutter with JWT auth, RBAC, audit, 18 defense layers, Prometheus metrics and multi-client apps.",
+  "description": "Open-source admin on webman v2 + Flutter supporting PHP 8.0–8.6, with JWT auth, RBAC, audit, 18 defense layers, Prometheus metrics and multi-client apps.",
+  "softwareVersion": "2.1.14",
   "inLanguage": "en",
   "codeRepository": "https://github.com/erikwang2013/open-admin",
   "license": "https://github.com/erikwang2013/open-admin/blob/main/LICENSE",
@@ -59,7 +60,7 @@
     "priceCurrency": "USD"
   },
   "isAccessibleForFree": true,
-  "keywords": "webman, Flutter, RBAC, admin dashboard, audit, open source"
+  "keywords": "webman, Flutter, PHP 8.0–8.6, RBAC, admin dashboard, audit, open source"
 }</script>
   <script>document.documentElement.classList.add('js');</script>
   <script type="module" src="../assets/js/hero.js?v=20261028g"></script>
@@ -78,6 +79,7 @@
       <nav class="primary-nav" id="primary-nav" aria-label="Primary navigation">
         <a href="#top" aria-current="page">Home</a>
         <a href="#about">Overview</a>
+        <a href="#editions">Editions</a>
         <a href="#features">Features</a>
         <a href="#pet">Xiao An</a>
         <a href="#architecture">Architecture</a>
@@ -130,7 +132,7 @@
     <section class="section about" id="about">
       <div class="about-copy" data-reveal>
         <h2>One admin from sign-in to audit</h2>
-        <p class="section-lead">Resident webman v2 processes power the backend, Flutter Web provides the desktop admin, and HarmonyOS provides a native mobile client. Data, permissions, audit and exports share one path.</p>
+        <p class="section-lead">Resident webman v2 processes (PHP 8.0–8.6) power the backend, Flutter Web provides the desktop admin, and HarmonyOS provides a native mobile client. Data, permissions, audit and exports share one path.</p>
         <ul class="check-list">
           <li><strong>Auth &amp; permissions</strong><span>JWT, click captcha, lockout, concurrent session limits and session revocation, plus method.path-level RBAC.</span></li>
           <li><strong>Data &amp; audit</strong><span>Snowflake keys, hashids IDs, automatic field encryption and automatic write logging.</span></li>
@@ -152,6 +154,46 @@
       </aside>
     </section>
 
+    <section class="section features" id="editions">
+      <div class="section-heading" data-reveal>
+        <h2>Open Source vs Commercial</h2>
+        <p class="section-lead">open-admin is a complete, runnable open-source edition: all 12 domains, 18 defense layers, the Flutter Web admin and the HarmonyOS client ship in the open-source edition — no feature gating. The commercial edition shares the same source baseline and adds commercial licensing, delivery, support and customization.</p>
+      </div>
+
+      <div class="feature-grid">
+        <article class="feature-card span-5 feature-card-tint" data-reveal>
+          <p class="card-label">Open Source · this repository</p>
+          <h3>Complete features, MIT</h3>
+          <p>Auth, RBAC, operation audit, 18 defense layers, async import/export and multi-client apps are all included; tested across a PHP 8.0–8.6 matrix, with community support via GitHub Issues.</p>
+        </article>
+        <article class="feature-card span-7" data-reveal>
+          <p class="card-label">Commercial · same-source license</p>
+          <h3>Commercial licensing and delivery</h3>
+          <p>Same source baseline with no closed-source modules; includes commercial licensing for visual assets, commercial delivery and technical support, and customization. Contact <a href="mailto:erik@erik.xyz">erik@erik.xyz</a> for commercial terms.</p>
+        </article>
+      </div>
+
+      <div class="endpoint-table-wrap" data-reveal>
+        <table class="endpoint-table">
+          <caption>Open Source vs Commercial comparison</caption>
+          <thead>
+            <tr><th scope="col">Dimension</th><th scope="col">Open Source (this repository)</th><th scope="col">Commercial</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Feature scope</td><td>All 12 domains: auth, dashboard, users, roles &amp; permissions, config, audit, import/export, upload, security, ops, i18n and multi-client apps</td><td>Same source baseline, no closed-source modules; customization on request</td></tr>
+            <tr><td>Backend &amp; clients</td><td>webman v2 + Flutter Web + HarmonyOS ArkTS</td><td>Same</td></tr>
+            <tr><td>PHP version</td><td>8.0–8.6 (8.0 uses the webman 1.6 compatibility line; 8.2+ recommended for production)</td><td>8.0–8.6 (same)</td></tr>
+            <tr><td>Security baseline</td><td>JWT + RBAC + 18 defense layers + operation audit + role-edit permission boundary + fail-closed session revocation</td><td>Same</td></tr>
+            <tr><td>Tests &amp; CI</td><td>76 PHPUnit tests / 139 assertions (17 DB cases skipped locally, all run in CI with MySQL 8.0 + Redis 7); PHP 8.0–8.6 matrix</td><td>Same</td></tr>
+            <tr><td>License</td><td>Code MIT; visual assets non-commercial (personal study/research and non-commercial use only)</td><td>Commercial license: commercial use of visual assets, commercial delivery &amp; support, custom development</td></tr>
+            <tr><td>Support</td><td>GitHub Issues community support</td><td>Commercial support and delivery: erik@erik.xyz</td></tr>
+            <tr><td>Best for</td><td>Personal learning, open-source projects, internal prototypes</td><td>Commercial deployments needing visual-asset licensing, customization and support</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <a class="text-link" href="https://github.com/erikwang2013/open-admin" target="_blank" rel="noopener">Open-source GitHub repository ↗</a>
+    </section>
+
     <section class="section features" id="features">
       <div class="section-heading" data-reveal>
         <h2>12 domains, no glue code</h2>
@@ -163,7 +205,7 @@
           <p class="card-label">Auth</p>
           <h3>Sign-in &amp; tokens</h3>
           <p>Click captcha (consumed atomically), JWT issue and verify, token blacklist. access_token lasts 2 hours; refresh_token lasts 14 days. Refresh rotation has a 60-second grace window and a rotation lock; HarmonyOS refreshes concurrent 401s only once.</p>
-          <p class="feature-foot">Lockout after 5 failures for 15 minutes (counted by normalized account); at most 3 active tokens per user; password changes, disables and deletes revoke every session before the DB write and return 503 if revocation fails; AdminAuth rejects disabled accounts and tokens issued before the millisecond password watermark; logout requires and validates refresh_token; password confirmation uses an atomic 5-per-5-minute throttle; deleting the current account or removing the last enabled super admin is blocked.</p>
+          <p class="feature-foot">Lockout after 5 failures for 15 minutes (counted by normalized account); at most 3 active tokens per user; password changes, disables and deletes revoke every session before the DB write and return 503 if revocation fails; AdminAuth rejects disabled accounts and tokens issued before the millisecond password watermark; logout requires and validates refresh_token; password confirmation and profile password change share an atomic 5-per-5-minute throttle; password hashes pin bcrypt cost 10 (unaffected by PHP 8.4+ defaults); deleting the current account or removing the last enabled super admin is blocked.</p>
         </article>
 
         <article class="feature-card span-3" data-reveal>
@@ -181,7 +223,7 @@
         <article class="feature-card span-4" data-reveal>
           <p class="card-label">Permissions</p>
           <h3>Roles &amp; permission tree</h3>
-          <p>RBAC checks method.path with a versioned 60-second permission cache (perm:&lt;version&gt;:&lt;id&gt;) invalidated on role, permission and user-role changes; role grants must stay within the actor's permissions and the target must be manageable (disabled roles included); role and permission inputs are type, length and enum validated; the super_admin role cannot be edited/deleted, and at least one enabled super admin must remain.</p>
+          <p>RBAC checks method.path with a versioned 60-second permission cache (perm:&lt;version&gt;:&lt;id&gt;) invalidated on role, permission and user-role changes; role grants must stay within the actor's permissions and the target must be manageable (disabled roles included); role editing/deletion is bounded by the same permission subset and the role list returns selected permissions, while wildcard <code>*</code> permission slugs are rejected; role and permission inputs are type, length and enum validated; the super_admin role cannot be edited/deleted, and at least one enabled super admin must remain.</p>
         </article>
 
         <article class="feature-card span-4" data-reveal>
@@ -194,7 +236,7 @@
           <p class="card-label">Audit</p>
           <h3>Operation log</h3>
           <p>Writes are logged automatically with actor, action, IP, UA, duration and result; phone, email and other PII fields are masked.</p>
-          <p class="feature-foot">Detects 8 client platforms and supports multi-condition search.</p>
+          <p class="feature-foot">Detects 8 client platforms and supports multi-condition search; request bodies over 60KB are truncated to 60KB on UTF-8 boundaries so TEXT writes never drop audit rows.</p>
         </article>
 
         <article class="feature-card span-5" data-reveal>
@@ -223,17 +265,18 @@
           </div>
           <ul class="platform-list">
             <li>CSP and security headers; the static site and /apidoc/ each get a dedicated CSP, and static assets repeat the headers in their own Nginx location</li>
-            <li>Rate limit 60/min/IP/route via Redis Lua sliding window</li>
-            <li>Redis outages fail closed with 503 for /api/ and /admin/ auth, rate limiting and imports</li>
-            <li>Role grants check the permission-subset and target-management boundaries, including disabled roles</li>
-            <li>security.txt follows RFC 9116</li>
+            <li>Rate limit 60/min/IP/route via Redis Lua sliding window; captcha generate/verify 30/min per IP each (the package's built-in limiter that degrades to a global quota under the resident server is disabled)</li>
+            <li>The security middleware passes Content-Type/length/Host/Origin explicitly (resident processes have no $_SERVER request values), so the Content-Type (415), CSRF Origin, DNS Rebinding and body-size detectors no longer silently fail</li>
+            <li>Redis outages fail closed with 503 for /api/ and /admin/ auth, rate limiting and imports; security blacklist storage reuses support/Redis</li>
+            <li>Role grants and role edits check the permission-subset and target-management boundaries, including disabled roles; <code>*</code> wildcard permission rows are rejected</li>
+            <li>The install wizard is only registered without install.lock; error details only go to logs; security.txt follows RFC 9116</li>
           </ul>
         </article>
 
         <article class="platform-card" data-reveal>
           <p class="card-label">Observability</p>
           <h3>See it after deploy</h3>
-          <p>Health checks, 5 Prometheus gauges, OpenAPI docs plus the same-origin /apidoc/ explorer; a single-machine Docker Compose stack (deploy/) sets CPU/memory/pids limits per service, with the Redis container at 384M paired with 256MB maxmemory and noeviction (security keys are never evicted; auth and rate limits fail closed when full), and Nginx waits for the app to become healthy; least-privilege database/upload backups with offsite-sync.sh, and an in-app log-cleanup process (up to 10 × 10k rows per run, 180-day retention). CI runs PHPUnit (65 tests / 226 assertions, MySQL 8.0 + Redis 7 services, zip extension) and Flutter analyze, and validates PHP extensions, Compose and both Nginx configs.</p>
+          <p>Health checks (HTTP 503 when the database or Redis is unavailable), 5 Prometheus gauges (open_admin_active_users / total_users / db_up / redis_up / info), OpenAPI docs plus the same-origin /apidoc/ explorer; a single-machine Docker Compose stack (deploy/) sets CPU/memory/pids limits per service, with the Redis container at 384M paired with 256MB maxmemory and noeviction (security keys are never evicted; auth and rate limits fail closed when full), and Nginx waits for the app to become healthy; least-privilege database/upload backups with offsite-sync.sh, and an in-app log-cleanup process (up to 10 × 10k rows per run, 180-day retention). CI runs PHPUnit (76 tests / 139 assertions across a PHP 8.0–8.6 matrix, MySQL 8.0 + Redis 7 services, zip extension) and Flutter analyze, and validates PHP extensions, Compose and both Nginx configs.</p>
           <a class="text-link" href="https://github.com/erikwang2013/open-admin/blob/main/docs/API.md" target="_blank" rel="noopener">API docs</a>
         </article>
 
@@ -355,7 +398,7 @@
     <section class="section install" id="install">
       <div class="install-copy" data-reveal>
         <h2>From zero to sign-in, four steps</h2>
-        <p class="section-lead">Requires PHP 8.3+, Composer 2.x and MySQL 8.0+.</p>
+        <p class="section-lead">Requires PHP 8.0–8.6, Composer 2.x and MySQL 8.0+.</p>
 
         <ol class="install-steps">
           <li>
@@ -441,7 +484,7 @@ docker compose up -d --build
         <article class="usage-card" data-reveal>
           <p class="card-label">Rate limit</p>
           <h3>Read the headers</h3>
-          <p>Default 60/min/IP/route; login 10/min. Responses include X-RateLimit-Limit, Remaining and Reset; read Retry-After when limited. Redis outages return 503 for /api/ and /admin/.</p>
+          <p>Default 60/min/IP/route; login 10/min; captcha generate/verify 30/min each. Responses include X-RateLimit-Limit, Remaining and Reset; read Retry-After when limited. Redis outages return 503 for /api/ and /admin/.</p>
         </article>
       </div>
 
@@ -492,6 +535,14 @@ docker compose up -d --build
       </div>
 
       <ol class="timeline">
+        <li data-reveal>
+          <div class="timeline-meta"><span class="version-tag">v2.1.14</span><time datetime="2027-01-02">2027-01-02</time></div>
+          <div class="timeline-body"><h3>PHP 8.0–8.6 support and full audit fixes</h3><p>PHP 8.0–8.6 support: composer constraints relaxed with per-PHP dependency resolution (8.0 uses webman-framework 1.6 / Laravel 9, 8.1 uses Laravel 10, 8.2+ uses Laravel 11); composer.lock and the webman/database and webman/validation plugins removed, adding support/Db.php and app/common/Validator.php; Dockerfile accepts --build-arg PHP_VERSION=8.0–8.6; CI matrix covers PHP 8.0–8.6; every password_hash pins cost 10; fixed captcha GLOB_BRACE on Alpine and optimized classmap shadowing project support classes. All 20 audit findings fixed: role edit/delete permission-subset boundary (wildcard * slugs rejected), security middleware passing request metadata so 5 detector families work, captcha 30/min per IP with the global-quota package limiter disabled, shared confirmation throttle for password change, 60KB audit truncation, whereDate replaced by index-friendly ranges, install wizard gated by install.lock with generic errors, invalid inputs return 422, import worker Snowflake offset, HarmonyOS RSA encryption for passwords/phone/email, /health 503 on dependency failure, metrics aligned with docs; also fixed 59 trans('messages.x') calls that returned raw keys. PHPUnit 76 tests / 139 assertions.</p></div>
+        </li>
+        <li data-reveal>
+          <div class="timeline-meta"><span class="version-tag">v2.1.13</span><time datetime="2026-12-30">2026-12-30</time></div>
+          <div class="timeline-body"><h3>Site GEO index</h3><p>Added llms.txt and robots.txt for the bilingual site index.</p></div>
+        </li>
         <li data-reveal>
           <div class="timeline-meta"><span class="version-tag">v2.1.12</span><time datetime="2026-11-01">2026-11-01</time></div>
           <div class="timeline-body"><h3>Residual hardening and async import</h3><p>Session revocation now fails closed: password changes, disables and deletes revoke sessions before the DB write and return 503 when Redis fails; AdminAuth checks account status and the millisecond password watermark; logout requires and validates refresh_token; password confirmation uses an atomic Lua throttle. The permission cache is versioned (perm:&lt;version&gt;:&lt;id&gt;) and invalidated on role, permission and user-role changes, with role and permission input validation. Phone masking covers country codes, formatted values and 7–10 digit numbers; PDF export accepts scalar columns and cells only, with columns + cells ≤ 30,000, rows ≤ 5,000 and stats ≤ 200. HarmonyOS logs out through the server, can select roles when creating users and sends the admin password on delete. Import is asynchronous: POST returns 202 + job_id, a single import-worker consumes the Redis queue, GET /admin/import/status/{job} is owner-only polling, the lock lasts 1800s, files are stored 0600 and Redis outages fail closed. Redis now uses noeviction to protect security keys; PHPUnit covers 65 tests / 226 assertions, and CI adds the zip extension plus MySQL 8.0 / Redis 7 services.</p></div>
@@ -596,6 +647,7 @@ docker compose up -d --build
           <a href="https://github.com/erikwang2013/open-admin" target="_blank" rel="noopener">GitHub repository</a>
           <a href="https://github.com/erikwang2013/open-admin/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
           <a href="https://github.com/erikwang2013/open-admin/blob/main/ASSETS-LICENSE.md" target="_blank" rel="noopener">Visual assets license</a>
+          <a href="#editions">Open Source vs Commercial</a>
           <a href="#support">Donate</a>
           <a href="mailto:erik@erik.xyz">erik@erik.xyz</a>
         </div>

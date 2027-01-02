@@ -20,3 +20,6 @@
 /deploy/secrets/
 /deploy/data/
 /deploy/env/
+
+# 依赖按运行环境的 PHP 版本解析（支持 PHP 8.0–8.6），不锁定单一 PHP 的 lock
+/composer.lock

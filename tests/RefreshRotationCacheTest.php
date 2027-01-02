@@ -43,8 +43,11 @@ final class RefreshRotationCacheTest extends TestCase
      */
     private static function cachedRotationPair(string $rotationKey): array|false|null
     {
-        // PHP >= 8.1（项目最低版本）反射可直接调用私有方法，setAccessible() 已是废弃的空操作
+        // PHP 8.0 需要 setAccessible()；8.1+ 无需设置且新版本已废弃
         $method = new ReflectionMethod(AuthController::class, 'cachedRotationPair');
+        if (PHP_VERSION_ID < 80100) {
+            $method->setAccessible(true);
+        }
 
         return $method->invoke(null, $rotationKey);
     }

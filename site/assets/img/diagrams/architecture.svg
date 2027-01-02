@@ -46,7 +46,7 @@
     <rect x="944" y="38" width="76" height="26" rx="13" fill="#EAF2FF" stroke="#BEDAFF"/>
     <text x="982" y="55" class="ctr" fill="#1677FF">webman v2</text>
     <rect x="1028" y="38" width="70" height="26" rx="13" fill="#F2ECFF" stroke="#D9C7FF"/>
-    <text x="1063" y="55" class="ctr" fill="#722ED1">PHP 8.3+</text>
+    <text x="1063" y="55" class="ctr" fill="#722ED1">PHP 8.0–8.6</text>
     <rect x="1106" y="38" width="94" height="26" rx="13" fill="#EAF7E8" stroke="#C6E8BE"/>
     <text x="1153" y="55" class="ctr" fill="#389E0D">erik_ 表前缀</text>
   </g>

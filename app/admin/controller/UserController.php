@@ -16,7 +16,7 @@ use Illuminate\Database\QueryException;
 use support\Db;
 use support\Request;
 use support\Response;
-use Webman\Validation\Validator;
+use app\common\Validator;
 
 /**
  * @Apidoc\Title("用户管理")
@@ -41,6 +41,7 @@ class UserController extends BaseController
     {
         [$page, $limit] = self::clampPage((int) $request->input('page', 1), (int) $request->input('limit', 15));
         $keyword = $request->input('keyword', '');
+        $keyword = is_string($keyword) ? $keyword : '';
         $status = $request->input('status');
 
         $query = AdminUser::query();
@@ -50,7 +51,7 @@ class UserController extends BaseController
                   ->orWhere('real_name', 'like', "%{$keyword}%");
             });
         }
-        if ($status !== null && $status !== '') {
+        if ($status !== null && $status !== '' && is_scalar($status)) {
             $query->where('status', (int) $status);
         }
 
@@ -137,13 +138,14 @@ class UserController extends BaseController
 
         $exists = AdminUser::withTrashed()->where('username', $request->input('username'))->exists();
         if ($exists) {
-            return $this->fail(trans('messages.username_exists'), 422);
+            return $this->fail(trans('username_exists'), 422);
         }
 
         $user = new AdminUser();
         $user->id = $this->generateId();
         $user->username = $request->input('username');
-        $user->password = password_hash($password, PASSWORD_BCRYPT);
+        // 固定 cost 10：与登录占位哈希一致，且不受 PHP 8.4+ 默认 cost 变化影响
+        $user->password = password_hash($password, PASSWORD_BCRYPT, ['cost' => 10]);
         $user->real_name = $request->input('real_name');
         $user->status = (int) $request->input('status', 1);
         $user->phone = $phone;
@@ -159,14 +161,14 @@ class UserController extends BaseController
         } catch (QueryException $e) {
             // 并发创建同名用户时唯一索引兜底；其他写入错误继续抛出
             if (AdminUser::withTrashed()->where('username', $request->input('username'))->exists()) {
-                return $this->fail(trans('messages.username_exists'), 422);
+                return $this->fail(trans('username_exists'), 422);
             }
             throw $e;
         }
 
         $udata = $user->toArray();
         unset($udata['password'], $udata['id_card']);
-        return $this->success($this->encodeIds($udata), trans('messages.create_success'));
+        return $this->success($this->encodeIds($udata), trans('create_success'));
     }
 
     /**
@@ -178,10 +180,13 @@ class UserController extends BaseController
      */
     public function show(Request $request, string $id): Response
     {
-        $id = $this->decodeId($id);
+        $id = $this->decodeIdOrFail($id);
+        if ($id instanceof Response) {
+            return $id;
+        }
         $user = AdminUser::find($id);
         if (!$user) {
-            return $this->fail(trans('messages.user_not_found'), 404);
+            return $this->fail(trans('user_not_found'), 404);
         }
 
         $data = $user->toArray();
@@ -210,10 +215,13 @@ class UserController extends BaseController
      */
     public function update(Request $request, string $id): Response
     {
-        $id = $this->decodeId($id);
+        $id = $this->decodeIdOrFail($id);
+        if ($id instanceof Response) {
+            return $id;
+        }
         $user = AdminUser::find($id);
         if (!$user) {
-            return $this->fail(trans('messages.user_not_found'), 404);
+            return $this->fail(trans('user_not_found'), 404);
         }
 
         $adminId = (int) ($request->adminId ?? 0);
@@ -255,7 +263,7 @@ class UserController extends BaseController
         $statusInput = $request->input('status');
         $status = $statusInput === null ? (int) $user->status : (int) $statusInput;
         if (!in_array($status, [0, 1], true)) {
-            return $this->fail(trans('messages.invalid_status'), 422);
+            return $this->fail(trans('invalid_status'), 422);
         }
         if ($status !== 1 && $id === $adminId) {
             return $this->fail('不能禁用当前登录账号', 422);
@@ -317,10 +325,13 @@ class UserController extends BaseController
                 return $this->sessionRevokeFailure();
             }
 
-            $user->real_name = $request->input('real_name', $user->real_name);
+            $realName = $request->input('real_name');
+            if ($realName !== null) {
+                $user->real_name = (string) $realName;
+            }
             $user->status = $status;
             if ($plainPassword !== null) {
-                $user->password = password_hash($plainPassword, PASSWORD_BCRYPT);
+                $user->password = password_hash($plainPassword, PASSWORD_BCRYPT, ['cost' => 10]);
             }
             // 客户端可能回传列表中的脱敏值：与当前值一致或本身就是掩码形状时视为未修改
             if (array_key_exists('phone', $data)
@@ -351,7 +362,7 @@ class UserController extends BaseController
             $udata = $user->toArray();
             // roles 关系在校验时已加载，避免以其原始 ID 混入响应
             unset($udata['password'], $udata['id_card'], $udata['roles']);
-            return $this->success($this->encodeIds($udata), trans('messages.update_success'));
+            return $this->success($this->encodeIds($udata), trans('update_success'));
         };
 
         // 状态变化、角色变更、目标是超级管理员，或操作者不是超级管理员时，
@@ -374,10 +385,13 @@ class UserController extends BaseController
      */
     public function destroy(Request $request, string $id): Response
     {
-        $id = $this->decodeId($id);
+        $id = $this->decodeIdOrFail($id);
+        if ($id instanceof Response) {
+            return $id;
+        }
         $user = AdminUser::find($id);
         if (!$user) {
-            return $this->fail(trans('messages.user_not_found'), 404);
+            return $this->fail(trans('user_not_found'), 404);
         }
 
         $adminId = (int) ($request->adminId ?? 0);
@@ -419,7 +433,7 @@ class UserController extends BaseController
             $user->username = mb_substr($user->username, 0, max(0, 50 - mb_strlen($suffix))) . $suffix;
             $user->save();
             $user->delete();
-            return $this->success([], trans('messages.delete_success'));
+            return $this->success([], trans('delete_success'));
         }) ?? $this->serviceBusyResponse();
     }
 
@@ -438,7 +452,7 @@ class UserController extends BaseController
         $password = $request->input('password', '');
 
         if (empty($ids) || !is_array($ids)) {
-            return $this->fail(trans('messages.no_user_selection'), 422);
+            return $this->fail(trans('no_user_selection'), 422);
         }
 
         $adminId = $request->adminId ?? 0;
@@ -457,7 +471,7 @@ class UserController extends BaseController
             }
         }
         if (!empty($invalidIds)) {
-            return $this->fail(trans('messages.invalid_ids') . ': ' . implode(', ', $invalidIds), 422);
+            return $this->fail(trans('invalid_ids') . ': ' . implode(', ', $invalidIds), 422);
         }
 
         $actorId = (int) $adminId;
@@ -520,11 +534,11 @@ class UserController extends BaseController
         $status = (int) $request->input('status', 0);
 
         if (empty($ids) || !is_array($ids)) {
-            return $this->fail(trans('messages.no_user_selection_status'), 422);
+            return $this->fail(trans('no_user_selection_status'), 422);
         }
 
         if (!in_array($status, [0, 1], true)) {
-            return $this->fail(trans('messages.invalid_status'), 422);
+            return $this->fail(trans('invalid_status'), 422);
         }
 
         $decodedIds = [];
@@ -537,7 +551,7 @@ class UserController extends BaseController
             }
         }
         if (!empty($invalidIds)) {
-            return $this->fail(trans('messages.invalid_ids') . ': ' . implode(', ', $invalidIds), 422);
+            return $this->fail(trans('invalid_ids') . ': ' . implode(', ', $invalidIds), 422);
         }
 
         $adminId = (int) ($request->adminId ?? 0);
@@ -552,7 +566,7 @@ class UserController extends BaseController
             return $this->fail('无权管理该用户', 403);
         }
 
-        $message = $status === 1 ? trans('messages.batch_enable_success') : trans('messages.batch_disable_success');
+        $message = $status === 1 ? trans('batch_enable_success') : trans('batch_disable_success');
 
         // 启用/禁用都与角色分配与最后一名超级管理员守卫串行化
         return $this->withSuperAdminLock(function () use ($decodedIds, $status, $message, $adminId): Response {
@@ -594,24 +608,24 @@ class UserController extends BaseController
             return null;
         }
         if (!is_array($input)) {
-            return $this->fail(trans('messages.invalid_ids'), 422);
+            return $this->fail(trans('invalid_ids'), 422);
         }
 
         $ids = [];
         foreach ($input as $hashid) {
             if (!is_string($hashid)) {
-                return $this->fail(trans('messages.invalid_ids'), 422);
+                return $this->fail(trans('invalid_ids'), 422);
             }
             try {
                 $ids[] = $this->decodeId($hashid);
             } catch (\InvalidArgumentException $e) {
-                return $this->fail(trans('messages.invalid_ids'), 422);
+                return $this->fail(trans('invalid_ids'), 422);
             }
         }
 
         $ids = array_values(array_unique($ids));
         if ($ids !== [] && AdminRole::whereIn('id', $ids)->count() !== count($ids)) {
-            return $this->fail(trans('messages.invalid_ids'), 422);
+            return $this->fail(trans('invalid_ids'), 422);
         }
         return $ids;
     }
@@ -697,8 +711,7 @@ class UserController extends BaseController
      */
     private static function maskEmail(string $email): string
     {
-        $parts = explode('@', $email);
-        return mb_substr($parts[0], 0, 1) . '***@' . ($parts[1] ?? '');
+        return EncryptionService::maskEmail($email);
     }
 
     /**
@@ -715,7 +728,7 @@ class UserController extends BaseController
      */
     private static function looksMaskedEmail(string $email): bool
     {
-        return preg_match('/^[^@\s]?\*{3}@[^@\s]*$/', $email) === 1;
+        return preg_match('/^[^@\s]?\*{2,}@[^@\s]*$/', $email) === 1;
     }
 
     /**
